@@ -138,7 +138,7 @@
                             <th class="text-end">Salaire de base</th>
                             <th class="text-end">Primes / Indemnités</th>
                             <th class="text-end">Salaire Brut</th>
-                            <th class="text-end text-danger">Avance déduite</th>
+                            <th class="text-end text-danger">Prêts / avances retenus</th>
                             <th class="text-end fw-bold">Salaire Net</th>
                             <th>Statut</th>
                             <th class="text-end">Actions</th>

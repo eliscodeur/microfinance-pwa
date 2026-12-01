@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\FonctionController;
 use App\Http\Controllers\Admin\JournalCaisseController;
 use App\Http\Controllers\Admin\PayrollController;
 use App\Http\Controllers\Admin\PayrollEmployerController;
+use App\Http\Controllers\Admin\PersonnelLoanController;
 use App\Http\Controllers\Admin\RecetteController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SalaryAdvanceController;
@@ -186,6 +187,9 @@ Route::middleware(['auth', 'role:Admin', 'no-cache'])->prefix('admin')->name('ad
     Route::resource('fonctions', FonctionController::class)->except(['create', 'show', 'edit'])->middleware('can:employees.update');
     Route::resource('employes', EmployeAdministratifController::class)->only(['index'])->middleware('can:employees.view');
     Route::resource('employes', EmployeAdministratifController::class)->only(['create', 'store'])->middleware('can:employees.create');
+    Route::get('/employes/{employe}', [EmployeAdministratifController::class, 'show'])
+        ->name('employes.show')
+        ->middleware('can:employees.view');
     Route::resource('employes', EmployeAdministratifController::class)->only(['edit', 'update'])->middleware('can:employees.update');
     Route::resource('employes', EmployeAdministratifController::class)->only(['destroy'])->middleware('can:employees.delete');
     Route::patch('/employes/{employe}/toggle-status', [EmployeAdministratifController::class, 'toggleStatus'])
@@ -207,9 +211,11 @@ Route::middleware(['auth', 'role:Admin', 'no-cache'])->prefix('admin')->name('ad
     })->name('agents.sync-status')->middleware('can:agents.view');
     Route::get('/agents-list/{historyUlid}', [AgentController::class, 'getAgentsExceptCurrent'])->name('agents.list.except')->middleware('can:agents.view');
     Route::post('agents/{agent}/reset-pin', [AgentController::class, 'resetPin'])->name('agents.reset-pin')->middleware('can:agents.reset-pin');
-    // Paies et avances : consultation, préparation, décision et paiement sont séparés.
-    Route::post('/agents/{agent}/avances', [SalaryAdvanceController::class, 'storeAgent'])->name('agents.avances.store')->middleware('can:advances.create');
-    Route::post('/employes/{employe}/avances', [SalaryAdvanceController::class, 'storeEmploye'])->name('employes.avances.store')->middleware('can:advances.create');
+    // Paies, prêts au personnel et avances sur salaire ont des parcours distincts.
+    Route::post('/agents/{agent}/personnel-loans', [PersonnelLoanController::class, 'storeAgent'])->name('agents.personnel-loans.store')->middleware('can:personnel_loans.create');
+    Route::post('/employes/{employe}/personnel-loans', [PersonnelLoanController::class, 'storeEmploye'])->name('employes.personnel-loans.store')->middleware('can:personnel_loans.create');
+    Route::post('/agents/{agent}/salary-advances', [SalaryAdvanceController::class, 'storeAgent'])->name('agents.salary-advances.store')->middleware('can:salary_advances.create');
+    Route::post('/employes/{employe}/salary-advances', [SalaryAdvanceController::class, 'storeEmploye'])->name('employes.salary-advances.store')->middleware('can:salary_advances.create');
     Route::get('/salary-grids', [SalaryGridController::class, 'index'])->name('salary-grids.index')->middleware('can:payroll.view');
     Route::post('/salary-grids', [SalaryGridController::class, 'store'])->name('salary-grids.store')->middleware('can:payroll.prepare');
     Route::put('/salary-grids/{salary_grid}', [SalaryGridController::class, 'update'])->name('salary-grids.update')->middleware('can:payroll.prepare');
@@ -222,7 +228,7 @@ Route::middleware(['auth', 'role:Admin', 'no-cache'])->prefix('admin')->name('ad
     Route::patch('/payrolls/{id}/approve', [PayrollController::class, 'approve'])->name('payrolls.approve')->middleware('can:payroll.approve');
     Route::patch('/payrolls/{id}/reject', [PayrollController::class, 'reject'])->name('payrolls.reject')->middleware('can:payroll.reject');
     Route::patch('/payrolls/{id}/pay', [PayrollController::class, 'pay'])->name('payrolls.pay')->middleware('can:payroll.pay');
-    Route::put('/payrolls/avances/{avance}/tranches', [PayrollController::class, 'updateTranches'])->name('payrolls.avances.updateTranches')->middleware('can:payroll.prepare');
+    Route::put('/payrolls/personnel-loans/{loan}/tranches', [PayrollController::class, 'updateTranches'])->name('payrolls.personnel-loans.updateTranches')->middleware('can:payroll.prepare');
     Route::get('/payrolls/preview-details', [PayrollController::class, 'previewDetails'])->name('payrolls.details')->middleware('can:payroll.view');
     Route::get('/payrolls/employes', [PayrollEmployerController::class, 'index'])->name('payrolls.employes.index')->middleware('can:payroll.view');
     Route::get('payrolls/employes/{ulid}', [PayrollEmployerController::class, 'previewDetails'])->name('payrolls.employes.details')->middleware('can:payroll.view');
@@ -231,15 +237,19 @@ Route::middleware(['auth', 'role:Admin', 'no-cache'])->prefix('admin')->name('ad
     Route::patch('/payrolls/employes/{ulid}/approve', [PayrollEmployerController::class, 'approve'])->name('payrolls.employes.approve')->middleware('can:payroll.approve');
     Route::patch('/payrolls/employes/{ulid}/reject', [PayrollEmployerController::class, 'reject'])->name('payrolls.employes.reject')->middleware('can:payroll.reject');
     Route::patch('/payrolls/employes/{ulid}/pay', [PayrollEmployerController::class, 'pay'])->name('payrolls.employes.pay')->middleware('can:payroll.pay');
-    Route::put('/payrolls/avances/employe/{avance}/tranches', [PayrollEmployerController::class, 'updateTranches'])->name('payrolls.avances.employe.updateTranches')->middleware('can:payroll.prepare');
+    Route::put('/payrolls/personnel-loans/employe/{loan}/tranches', [PayrollEmployerController::class, 'updateTranches'])->name('payrolls.personnel-loans.employe.updateTranches')->middleware('can:payroll.prepare');
     Route::post('/payrolls/employes/{ulid}/payroll/store-brouillon', [PayrollEmployerController::class, 'storeBrouillon'])->name('payrolls.employe.store-brouillon')->middleware('can:payroll.prepare');
-    Route::get('/payrolls/avances', [SalaryAdvanceController::class, 'index'])->name('payrolls.avance')->middleware('can:advances.view');
-    Route::get('/avances/{id}/edit', [SalaryAdvanceController::class, 'edit'])->name('avances.edit')->middleware('can:advances.update');
-    Route::put('/avances/{uid}', [SalaryAdvanceController::class, 'update'])->name('avances.update')->middleware('can:advances.update');
-    Route::delete('/avances/{id}', [SalaryAdvanceController::class, 'destroy'])->name('avances.destroy')->middleware('can:advances.delete');
-    Route::patch('/payrolls/avance/{id}/valider', [SalaryAdvanceController::class, 'validerAvance'])->name('payrolls.avance.valider')->middleware('can:advances.approve');
-    Route::patch('/payrolls/avance/{id}/rejeter', [SalaryAdvanceController::class, 'rejeterAvance'])->name('payrolls.avance.rejeter')->middleware('can:advances.reject');
-    Route::patch('/payrolls/avance/{id}/decaisser', [SalaryAdvanceController::class, 'decaisserAvance'])->name('payrolls.avance.decaisser')->middleware('can:advances.disburse');
+    Route::get('/payrolls/avances', [SalaryAdvanceController::class, 'index'])->name('payrolls.avance')->middleware('can:salary_advances.view');
+    Route::patch('/salary-advances/{uid}/approve', [SalaryAdvanceController::class, 'approve'])->name('salary-advances.approve')->middleware('can:salary_advances.approve');
+    Route::patch('/salary-advances/{uid}/reject', [SalaryAdvanceController::class, 'reject'])->name('salary-advances.reject')->middleware('can:salary_advances.reject');
+    Route::patch('/salary-advances/{uid}/disburse', [SalaryAdvanceController::class, 'disburse'])->name('salary-advances.disburse')->middleware('can:salary_advances.disburse');
+    Route::get('/personnel-loans', [PersonnelLoanController::class, 'index'])->name('personnel-loans.index')->middleware('can:personnel_loans.view');
+    Route::get('/personnel-loans/{uid}/edit', [PersonnelLoanController::class, 'edit'])->name('personnel-loans.edit')->middleware('can:personnel_loans.update');
+    Route::put('/personnel-loans/{uid}', [PersonnelLoanController::class, 'update'])->name('personnel-loans.update')->middleware('can:personnel_loans.update');
+    Route::delete('/personnel-loans/{uid}', [PersonnelLoanController::class, 'destroy'])->name('personnel-loans.destroy')->middleware('can:personnel_loans.delete');
+    Route::patch('/personnel-loans/{uid}/approve', [PersonnelLoanController::class, 'approve'])->name('personnel-loans.approve')->middleware('can:personnel_loans.approve');
+    Route::patch('/personnel-loans/{uid}/reject', [PersonnelLoanController::class, 'reject'])->name('personnel-loans.reject')->middleware('can:personnel_loans.reject');
+    Route::patch('/personnel-loans/{uid}/disburse', [PersonnelLoanController::class, 'disburse'])->name('personnel-loans.disburse')->middleware('can:personnel_loans.disburse');
 
     // ==========================================
     // 6. CLIENTS, CARNETS & CRÉDITS (Général)

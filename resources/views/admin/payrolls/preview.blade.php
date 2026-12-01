@@ -210,9 +210,9 @@
                                 </td>
                             </tr>
 
-                            <!-- Avances sur Salaire (Déduction) -->
+                            <!-- Retenues sur prêts au personnel et avances sur salaire -->
                             <tr class="table-danger-subtle">
-                                <td class="fw-bold text-danger">Avances sur Salaire</td>
+                                <td class="fw-bold text-danger">Prêts au personnel et avance sur salaire</td>
                                 <td colspan="2">Prélèvements validés sur la période</td>
                                 <td class="text-end font-monospace text-danger">
                                     - {{ number_format($salaire->total_avances ?? 0, 0, ',', ' ') }}
@@ -416,7 +416,7 @@
                 </div>
             </div>
 
-            <!-- D. Historique des Avances sur Salaire -->
+            <!-- D. Retenues sur prêts et avances sur salaire -->
             <div class="col-12">
                 <div class="card border-0 shadow-sm">
                     <!-- <div class="card-header bg-white py-3">
@@ -428,7 +428,7 @@
                     <div class="card border-0 shadow-sm mb-4">
                         <div class="card-header bg-white py-3 border-bottom">
                             <h6 class="mb-0 fw-bold text-danger"><i class="fas fa-file-invoice-dollar me-2"></i>
-                                D. Historique des avances sur salaire déduites pour ce mois</h6>
+                                D. Retenues de la période</h6>
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive">
@@ -437,7 +437,7 @@
                                         <tr>
                                             <th class="py-3 ps-4">Date de demande / création</th>
                                             <th class="py-3">Motif</th>
-                                            <th class="py-3">Montant initial / Déduit</th>
+                                            <th class="py-3">Montant de la retenue</th>
                                             <th class="py-3">Statut</th>
                                             <th class="py-3 text-end pe-4">Actions</th>
                                         </tr>
@@ -448,7 +448,7 @@
                                                 <td class="ps-4">
                                                     {{ $avance->created_at ? $avance->created_at->format('d/m/Y') : 'N/A' }}
                                                 </td>
-                                                <td>{{ $avance->motif ?? 'Avance sur salaire' }}</td>
+                                                <td>{{ $avance->motif ?? 'Prêt au personnel' }}</td>
                                                 <td class="text-danger fw-bold">-
                                                     {{ number_format($avance->montant_mensuel ?? 0, 0, ',', ' ') }} FCFA
                                                 </td>
@@ -467,11 +467,21 @@
                                                 </td>
                                             </tr>
                                         @empty
-                                            <tr>
-                                                <td colspan="5" class="text-center py-4 text-muted">Aucune avance ou
-                                                    prêt actif déduit pour cette période.</td>
-                                            </tr>
+                                            @if (($salaryAdvances ?? collect())->isEmpty())
+                                                <tr>
+                                                    <td colspan="5" class="text-center py-4 text-muted">Aucune retenue de prêt ou d’avance sur salaire pour cette période.</td>
+                                                </tr>
+                                            @endif
                                         @endforelse
+                                        @foreach ($salaryAdvances ?? [] as $salaryAdvance)
+                                            <tr>
+                                                <td class="ps-4">{{ $salaryAdvance->created_at?->format('d/m/Y') ?? 'N/A' }}</td>
+                                                <td>{{ $salaryAdvance->motif ?? 'Avance sur salaire' }}</td>
+                                                <td class="text-danger fw-bold">- {{ number_format($salaryAdvance->montant, 0, ',', ' ') }} FCFA</td>
+                                                <td><span class="badge bg-warning text-dark">Récupération intégrale prévue</span></td>
+                                                <td class="text-end pe-4">Retenue unique</td>
+                                            </tr>
+                                        @endforeach
                                     </tbody>
                                 </table>
                             </div>
@@ -485,7 +495,7 @@
         <div class="modal fade" id="modalAvance-{{ $avance->id }}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered">
                 <div class="modal-content">
-                    <form action="{{ route('admin.payrolls.avances.updateTranches', $avance->id) }}" method="POST">
+                    <form action="{{ route('admin.payrolls.personnel-loans.updateTranches', $avance->id) }}" method="POST">
                         @csrf
                         @method('PUT')
 
@@ -496,8 +506,8 @@
 
                         <div class="modal-header bg-light">
                             <h5 class="modal-title h6 fw-bold">
-                                <i class="bi bi-wallet2 text-danger me-2"></i> Gestion des tranches -
-                                {{ $avance->motif ?? 'Avance sur salaire' }}
+                                <i class="bi bi-wallet2 text-danger me-2"></i> Remboursement du prêt -
+                                {{ $avance->motif ?? 'Prêt au personnel' }}
                                 <span
                                     class="text-muted fs-7">({{ number_format($avance->montant_total ?? ($avance->montant ?? 0), 0, ',', ' ') }}
                                     FCFA)</span>

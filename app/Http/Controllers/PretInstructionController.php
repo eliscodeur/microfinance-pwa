@@ -1,10 +1,8 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\CategoriesCharge;
 use App\Models\Credit;
 use App\Models\CreditProduct;
-use App\Models\Depense;
 use App\Models\MouvementCaisse;
 use App\Models\Recette;
 use App\Models\CashSession;
@@ -269,29 +267,7 @@ class PretInstructionController extends Controller
                     ]);
                 }
 
-                // Récupération sécurisée d'une catégorie de charge par défaut
-                $categorieChargeId = CategoriesCharge::where('libelle', 'like', '%credit%')
-                    ->orWhere('libelle', 'like', '%pret%')
-                    ->value('id') ?? CategoriesCharge::value('id');
-
-                if (! $categorieChargeId) {
-                    throw new \Exception("Aucune catégorie de charge n'a été trouvée pour enregistrer la dépense de décaissement.");
-                }
-
-                // 3. ENREGISTREMENT DU DÉCAISSEMENT DANS LES DÉPENSES
-                $depense = Depense::create([
-                    'ulid'                 => (string) Str::ulid(),
-                    'categories_charge_id' => $categorieChargeId,
-                    'montant'              => $montantDecaissement,
-                    'date_depense'         => now()->toDateString(),
-                    'beneficiaire'         => optional($credit->client)->nom . ' ' . optional($credit->client)->prenom,
-                    'mode_paiement'        => 'especes',
-                    'reference_piece'      => 'DEC-PRET-' . date('Ymd') . '-' . $credit->id,
-                    'motif'                => 'Décaissement du crédit #' . $credit->id,
-                    'user_id'              => Auth::id(),
-                ]);
-
-                // 3. bis : MOUVEMENT DE CAISSE ASSOCIÉ (SORTIE)
+                // Le principal décaissé reste une créance sur le client, pas une charge.
                 MouvementCaisse::create([
                     'ulid'           => strtolower((string) Str::ulid()),
                     'type_operation' => 'decaissement credit',
@@ -299,10 +275,10 @@ class PretInstructionController extends Controller
                     'montant'        => $montantDecaissement,
                     'date_mouvement' => now(),
                     'mode_paiement'  => 'especes',
-                    'reference'      => 'DEC-PRET-' . date('Ymd') . '-' . $credit->id,
+                    'reference'      => 'DEC-PRET-' . strtoupper((string) $credit->credit_uid),
                     'libelle'        => 'Décaissement du crédit #' . $credit->id . ' - ' . optional($credit->client)->nom,
-                    'source_type'    => Depense::class,
-                    'source_id'      => $depense->id,
+                    'source_type'    => Credit::class,
+                    'source_id'      => $credit->id,
                     'user_id'        => Auth::id(),
                 ]);
 

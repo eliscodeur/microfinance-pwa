@@ -60,6 +60,11 @@ class EmployeAdministratif extends Model implements Auditable
         return $this->belongsTo(Fonction::class, 'fonction_id');
     }
 
+    public function personnelLoans()
+    {
+        return $this->hasMany(PersonnelLoan::class, 'employe_administratif_id');
+    }
+
     public function salaryAdvances()
     {
         return $this->hasMany(SalaryAdvance::class, 'employe_administratif_id');
@@ -68,7 +73,7 @@ class EmployeAdministratif extends Model implements Auditable
     // Accessor intelligent pour récupérer soit le salaire personnalisé, soit celui par défaut de la fonction
     public function getSalaireEffectifAttribute()
     {
-        return $this->salaire_base ?? $this->fonction->salaire_base_defaut ?? 0;
+        return $this->getSalaireBase();
     }
 
     public function getSalaireBase()
@@ -78,14 +83,10 @@ class EmployeAdministratif extends Model implements Auditable
             return $this->salaire_base;
         }
 
-        if (! empty($this->fonction_id)) {
-            $fonction = \App\Models\Fonction::find($this->fonction_id);
-            if ($fonction && ! empty($fonction->salaire_base_defaut)) {
-                return $fonction->salaire_base_defaut;
-            }
-        }
+        $fonction = $this->relationLoaded('fonction')
+            ? $this->fonction
+            : $this->fonction()->first();
 
-        // 3. Valeur de secours si rien n'est trouvé
-        return 0;
+        return $fonction?->salaire_base_defaut ?? 0;
     }
 }

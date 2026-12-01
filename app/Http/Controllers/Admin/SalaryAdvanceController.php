@@ -1,216 +1,119 @@
 <?php
+
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Agent;
+use App\Models\EmployeAdministratif;
 use App\Models\SalaryAdvance;
-use Exception;
+use App\Services\PayrollWorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class SalaryAdvanceController extends Controller
 {
     public function storeAgent(Request $request, int $agentId)
     {
-        return $this->enregistrerAvance($request, $agentId, 'agent');
+        return $this->storeForBeneficiary($request, Agent::class, $agentId, 'agent_id');
     }
 
     public function storeEmploye(Request $request, int $employeId)
     {
-        return $this->enregistrerAvance($request, $employeId, 'employe');
+        return $this->storeForBeneficiary($request, EmployeAdministratif::class, $employeId, 'employe_administratif_id');
     }
 
-    // La logique commune mutualisée
-    private function enregistrerAvance(Request $request, int $id, string $type)
+    private function storeForBeneficiary(Request $request, string $modelClass, int $id, string $foreignKey)
     {
-        $request->validate([
-            'montant_total'   => 'required|numeric|min:0.01',
-            'nombre_tranches' => 'required|integer|min:1',
-            'motif'           => 'nullable|string|max:255',
+        $data = $request->validate([
+            'montant' => ['required', 'numeric', 'min:1', 'max:1000000000'],
+            'motif' => ['required', 'string', 'min:3', 'max:1000'],
         ]);
-        $foreignKey = ($type === 'agent') ? 'agent_id' : 'employe_administratif_id';
 
-        $hasActiveAdvance = SalaryAdvance::where($foreignKey, $id)
-            ->where('statut', 'en_attente')
-            ->exists();
+        try {
+            $advance = DB::transaction(function () use ($data, $modelClass, $id, $foreignKey) {
+                $modelClass::whereKey($id)->lockForUpdate()->firstOrFail();
 
-        if ($hasActiveAdvance) {
+                $pending = SalaryAdvance::where($foreignKey, $id)
+                    ->where('statut', 'en_attente')
+                    ->exists();
+                if ($pending) {
+                    throw ValidationException::withMessages([
+                        'advance' => 'Une demande d’avance sur salaire est déjà en attente pour cette personne.',
+                    ]);
+                }
+
+                return SalaryAdvance::create([
+                    $foreignKey => $id,
+                    'montant' => round((float) $data['montant'], 2),
+                    'statut' => 'en_attente',
+                    'motif' => $data['motif'],
+                    'created_by' => auth()->id(),
+                ]);
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Demande d’avance sur salaire enregistrée. Elle sera récupérée en une seule fois sur la prochaine paie.',
+                'advance' => $advance,
+            ]);
+        } catch (ValidationException $exception) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Opération impossible : Une avance sur salaire est déjà en cours de traitement pour cette personne.',
+                    'message' => $exception->getMessage(),
+                    'errors' => $exception->errors(),
                 ], 422);
             }
 
-            return redirect()->back()
-                ->with('error', 'Opération impossible : Une avance sur salaire est déjà en cours de traitement pour cette personne.');
-        }
-
-        try {
-            $avance = DB::transaction(function () use ($request, $id, $type) {
-                $montantTotal   = $request->montant_total;
-                $nombreTranches = $request->nombre_tranches;
-                $montantMensuel = $montantTotal / $nombreTranches;
-
-                $data = [
-                    'advance_uid'     => null,
-                    'montant_total'   => $montantTotal,
-                    'montant_mensuel' => $montantMensuel,
-                    'nombre_tranches' => $nombreTranches,
-                    'tranches_payees' => 0,
-                    'montant_restant' => $montantTotal,
-                    'date_demande'    => now(),
-                    'statut'          => 'en_attente',
-                    'motif'           => $request->motif,
-                    'created_by'      => auth()->id(),
-                ];
-
-                // On assigne l'ID à la bonne colonne selon le type
-                if ($type === 'employe') {
-                    $data['employe_administratif_id'] = $id;
-                } else {
-                    $data['agent_id'] = $id;
-                }
-
-                return SalaryAdvance::create($data);
-            });
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Avance enregistrée avec succès.',
-                'avance'  => $avance,
+            throw $exception;
+        } catch (\Throwable $exception) {
+            Log::error('Échec de création de l’avance sur salaire.', [
+                'beneficiary_type' => $modelClass,
+                'beneficiary_id' => $id,
+                'exception' => $exception,
             ]);
 
-        } catch (Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de l\'enregistrement : ' . $e->getMessage(),
+                'message' => 'Impossible d’enregistrer la demande d’avance sur salaire.',
             ], 500);
         }
-    }
-
-    /**
-     * Supprimer une avance avec une transaction DB (via AJAX).
-     */
-    public function destroy(string $id)
-    {
-        try {
-            DB::transaction(function () use ($id) {
-                $avance = SalaryAdvance::where('advance_uid', $id)
-                    ->where('statut', 'en_attente')
-                    ->where('approval_status', 'pending')
-                    ->lockForUpdate()
-                    ->firstOrFail();
-                $avance->delete();
-            });
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Avance supprimée avec succès.',
-            ]);
-
-        } catch (Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Erreur lors de la suppression : ' . $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    public function edit($id)
-    {
-        $avance = SalaryAdvance::where('advance_uid', $id)
-            ->where('statut', 'en_attente')
-            ->where('approval_status', 'pending')
-            ->firstOrFail();
-
-        return response()->json([
-            'success' => true,
-            'avance'  => $avance,
-        ]);
-    }
-
-    public function update(Request $request, string $uid)
-    {
-        $data = $request->validate([
-            'montant_total' => ['required', 'numeric', 'min:0.01'],
-            'nombre_tranches' => ['required', 'integer', 'min:1'],
-            'motif' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        return DB::transaction(function () use ($data, $uid) {
-            $avance = SalaryAdvance::where('advance_uid', $uid)
-                ->where('statut', 'en_attente')
-                ->where('approval_status', 'pending')
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $avance->update([
-                'montant_total' => $data['montant_total'],
-                'montant_mensuel' => $data['montant_total'] / $data['nombre_tranches'],
-                'montant_restant' => $data['montant_total'],
-                'nombre_tranches' => $data['nombre_tranches'],
-                'motif' => $data['motif'] ?? null,
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Mise à jour effectuée avec succès.',
-            ]);
-        });
-    }
-    public function validerAvance(string $uid, \App\Services\PayrollWorkflowService $workflow)
-    {
-        try {
-            $workflow->approveAdvance($uid);
-            return back()->with('success', 'La demande d’avance a été approuvée. Elle attend maintenant son décaissement.');
-        } catch (\Throwable $e) {
-            Log::error("Erreur d’approbation de l’avance {$uid} : " . $e->getMessage());
-            throw $e;
-        }
-    }
-
-    public function decaisserAvance(string $uid, \App\Services\PayrollWorkflowService $workflow)
-    {
-        $workflow->disburseAdvance($uid);
-
-        return back()->with('success', 'L’avance a été décaissée et enregistrée comme dépense et mouvement de caisse.');
     }
 
     public function index(Request $request)
     {
-        // On ajoute 'employe' dans le with() pour charger la relation de l'employé administratif
         $query = SalaryAdvance::with(['agent', 'employe', 'creator', 'approver', 'rejecter', 'disburser']);
-
         if ($request->filled('statut')) {
-            $query->where('statut', $request->statut);
+            $query->where('statut', $request->input('statut'));
         }
-
-        $avances = $query->orderBy('created_at', 'desc')->paginate(15);
+        $avances = $query->latest()->paginate(15);
 
         return view('admin.payrolls.avance', compact('avances'));
     }
 
-    // public function validerAvance($id)
-    // {
-    //     $avance = SalaryAdvance::where('advance_uid', $id)->firstOrFail();
+    public function approve(string $uid, PayrollWorkflowService $workflow)
+    {
+        $workflow->approveSalaryAdvance($uid);
 
-    //     $avance->update([
-    //         'statut'      => 'en_cours',
-    //         'approved_by' => auth()->id(),
-    //     ]);
+        return back()->with('success', 'L’avance a été approuvée et attend son décaissement.');
+    }
 
-    //     return back()->with('success', "L'avance sur salaire a été validée avec succès.");
-    // }
-
-    public function rejeterAvance(Request $request, string $id, \App\Services\PayrollWorkflowService $workflow)
+    public function reject(Request $request, string $uid, PayrollWorkflowService $workflow)
     {
         $data = $request->validate([
             'motif_rejet' => ['required', 'string', 'min:3', 'max:1000'],
         ]);
-        $workflow->rejectAdvance($id, $data['motif_rejet'] ?? null);
+        $workflow->rejectSalaryAdvance($uid, $data['motif_rejet']);
 
-        return back()->with('success', "La demande d’avance a été rejetée.");
+        return back()->with('success', 'La demande d’avance sur salaire a été rejetée.');
     }
 
+    public function disburse(string $uid, PayrollWorkflowService $workflow)
+    {
+        $workflow->disburseSalaryAdvance($uid);
+
+        return back()->with('success', 'L’avance a été décaissée; sa récupération intégrale est affectée à la prochaine paie.');
+    }
 }

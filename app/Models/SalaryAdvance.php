@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,18 +16,14 @@ class SalaryAdvance extends Model implements Auditable
         'advance_uid',
         'agent_id',
         'employe_administratif_id',
-        'montant_total',
-        'montant_mensuel',
-        'nombre_tranches',
-        'tranches_payees',
-        'montant_restant',
-        'date_demande',
+        'montant',
+        'mois_recuperation',
+        'annee_recuperation',
         'statut',
         'motif',
+        'created_by',
         'approved_by',
         'approved_at',
-        'created_by',
-        'approval_status',
         'rejected_by',
         'rejected_at',
         'rejection_reason',
@@ -35,40 +32,39 @@ class SalaryAdvance extends Model implements Auditable
     ];
 
     protected $casts = [
-        'montant_total'   => 'integer',
-        'montant_mensuel' => 'integer',
-        'montant_restant' => 'integer',
-        'date_demande'    => 'date',
+        'montant' => 'decimal:2',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
         'disbursed_at' => 'datetime',
     ];
 
-    protected static function boot()
+    protected static function booted(): void
     {
-        parent::boot();
-
-        static::creating(function ($model) {
-            if (empty($model->advance_uid)) {
-                $model->advance_uid = strtolower((string) Str::ulid());
+        static::creating(function (self $advance) {
+            if (empty($advance->advance_uid)) {
+                $advance->advance_uid = strtolower((string) Str::ulid());
             }
         });
     }
 
-    // --- RELATIONS ---
-
     public function agent()
     {
-        return $this->belongsTo(Agent::class, 'agent_id');
+        return $this->belongsTo(Agent::class);
+    }
+
+    public function employe()
+    {
+        return $this->belongsTo(EmployeAdministratif::class, 'employe_administratif_id');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function approver()
     {
         return $this->belongsTo(User::class, 'approved_by');
-    }
-    public function creator()
-    {
-        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function rejecter()
@@ -79,9 +75,5 @@ class SalaryAdvance extends Model implements Auditable
     public function disburser()
     {
         return $this->belongsTo(User::class, 'disbursed_by');
-    }
-    public function employe()
-    {
-        return $this->belongsTo(EmployeAdministratif::class, 'employe_administratif_id');
     }
 }

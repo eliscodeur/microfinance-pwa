@@ -149,7 +149,7 @@
                             <th class="text-end">Commissions (Carnet)</th>
                             <th class="text-end">Commissions (Travail)</th>
                             <th class="text-end">Bonus</th>
-                            <th class="text-end text-danger">Avance déduite</th>
+                            <th class="text-end text-danger">Prêts / avances retenus</th>
                             <th class="text-end fw-bold">Salaire Net</th>
                             <th>Statut</th>
                             <th class="text-end">Actions</th>

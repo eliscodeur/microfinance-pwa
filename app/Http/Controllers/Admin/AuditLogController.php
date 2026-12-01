@@ -16,6 +16,7 @@ use App\Models\EmployeAdministratif;
 use App\Models\MouvementStockCarnets;
 use App\Models\Paiement;
 use App\Models\PaymentTransaction;
+use App\Models\PersonnelLoan;
 use App\Models\SalaryAdvance;
 use App\Models\User;
 use App\Support\AuditValueSanitizer;
@@ -282,6 +283,7 @@ class AuditLogController extends Controller
             MouvementStockCarnets::class => ['ulid' => 'ULID'],
             Paiement::class => ['reference' => 'Référence', 'ulid' => 'ULID'],
             PaymentTransaction::class => ['transaction_uid' => 'Transaction', 'reference_externe' => 'Référence externe'],
+            PersonnelLoan::class => ['loan_uid' => 'N° prêt'],
             SalaryAdvance::class => ['advance_uid' => 'ULID'],
             User::class => ['username' => 'Identifiant', 'ulid' => 'ULID'],
         ][$model] ?? [];
@@ -312,6 +314,7 @@ class AuditLogController extends Controller
             MouvementStockCarnets::class => ['ulid'],
             Paiement::class => ['reference', 'ulid'],
             PaymentTransaction::class => ['transaction_uid', 'reference_externe'],
+            PersonnelLoan::class => ['loan_uid'],
             SalaryAdvance::class => ['advance_uid'],
             User::class => ['username', 'ulid'],
         ];
@@ -359,6 +362,7 @@ class AuditLogController extends Controller
             'MouvementStockCarnets' => 'Mouvement de stock de carnets',
             'Paiement' => 'Paiement de commission',
             'PaymentTransaction' => 'Transaction de remboursement',
+            'PersonnelLoan' => 'Prêt au personnel',
             'Retrait' => 'Retrait',
             'Role' => 'Rôle et droits',
             'SalaryAdvance' => 'Avance sur salaire',

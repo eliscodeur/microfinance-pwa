@@ -6,8 +6,9 @@ use App\Models\Agent;
 use App\Models\Bonus;
 use App\Models\Carnet;
 use App\Models\Cycle;
-use App\Models\DeductionAvance;
+use App\Models\PersonnelLoanRepayment;
 use App\Models\Salaire;
+use App\Models\PersonnelLoan;
 use App\Models\SalaryAdvance;
 use App\Services\PayrollService;
 use Carbon\Carbon;
@@ -61,7 +62,7 @@ class PayrollController extends Controller
                 $salaireNet         = $salaireEnregistré->montant_net;
 
                 // Récupérer les avances pour affichage
-                $avancesConcernes = \App\Models\SalaryAdvance::where('agent_id', $agent->id)->get();
+                $avancesConcernes = \App\Models\PersonnelLoan::where('agent_id', $agent->id)->get();
             } else {
                 // --- CAS 2 : PRÉVISUALISATION DANS INDEX ---
                 $calculs = $this->payrollService->calculerCommissionGlobaleCarnets($agent, $dateDebut->toDateString(), $dateFin->toDateString());
@@ -75,11 +76,11 @@ class PayrollController extends Controller
                 // Calcul du Salaire Brut Réel
                 $salaireBrut = $salaireBase + $commissionTravail + $commissionCycle + $bonus + $commissionCarnet;
 
-                $avancesEnCours = \App\Models\SalaryAdvance::where('agent_id', $agent->id)
+                $avancesEnCours = \App\Models\PersonnelLoan::where('agent_id', $agent->id)
                     ->where('statut', 'en_cours')
                     ->get();
 
-                $deductionsPersonnalisees = \App\Models\DeductionAvance::where('agent_id', $agent->id)
+                $deductionsPersonnalisees = \App\Models\PersonnelLoanRepayment::where('agent_id', $agent->id)
                     ->where('mois', $mois)
                     ->where('annee', $annee)
                     ->get();
@@ -96,7 +97,7 @@ class PayrollController extends Controller
                         $avancesTriees = $avancesEnCours->sortBy('created_at');
 
                         foreach ($avancesTriees as $avance) {
-                            $montantTranche = $avance->montant_mensuel ?? 0;
+                            $montantTranche = min((float) ($avance->montant_mensuel ?? 0), (float) ($avance->montant_restant ?? 0));
                             $brutRestant    = $salaireBrut - $totalAvanceDeduite;
 
                             // Prélèvement uniquement si le brut restant couvre l'intégralité de la tranche
@@ -106,6 +107,9 @@ class PayrollController extends Controller
                         }
                     }
                 }
+
+                $totalAvanceDeduite += app(\App\Services\SalaryAdvanceRecoveryService::class)
+                    ->scheduledAmount('agent', $agent->id, (int) $mois, (int) $annee);
 
                 // Calcul du Salaire Net (Sécurisé avec plancher à 0)
                 $salaireNet       = max(0, $salaireBrut - $totalAvanceDeduite);
@@ -189,7 +193,7 @@ class PayrollController extends Controller
                     $montantBrut = $salaireBase + $commissionTravail + $montantCommissionCarnet + $totalCommissionCycle + $totalBonus;
 
                     // 2. GESTION DES AVANCES SUR SALAIRE POUR CET AGENT
-                    $avancesList = DB::table('salary_advances')
+                    $avancesList = DB::table('personnel_loans')
                         ->where('agent_id', $agent->id)
                         ->where('statut', 'en_cours')
                         ->get();
@@ -197,14 +201,14 @@ class PayrollController extends Controller
                     $totalDeductionsAvances = 0;
 
                     foreach ($avancesList as $avance) {
-                        $deductionExistante = DB::table('deductions_avances')
-                            ->where('salary_advance_id', $avance->id)
+                        $deductionExistante = DB::table('personnel_loan_repayments')
+                            ->where('personnel_loan_id', $avance->id)
                             ->where('mois', $mois)
                             ->where('annee', $annee)
                             ->first();
                         $montantDeduction = $deductionExistante
                             ? (float) $deductionExistante->montant
-                            : (float) ($avance->montant_mensuel ?? 0);
+                            : min((float) ($avance->montant_mensuel ?? 0), (float) ($avance->montant_restant ?? 0));
 
                         if ($montantDeduction <= 0) {
                             continue;
@@ -220,10 +224,10 @@ class PayrollController extends Controller
                         }
 
                         if (! $deductionExistante) {
-                            DB::table('deductions_avances')->insert([
+                            DB::table('personnel_loan_repayments')->insert([
                                 'ulid'              => strtolower((string) \Illuminate\Support\Str::ulid()),
                                 'agent_id'          => $agent->id,
-                                'salary_advance_id' => $avance->id,
+                                'personnel_loan_id' => $avance->id,
                                 'montant'           => $montantDeduction,
                                 'nombre_tranches'   => 1,
                                 'mois'              => $mois,
@@ -234,6 +238,14 @@ class PayrollController extends Controller
                         }
 
                         $totalDeductionsAvances += $montantDeduction;
+                    }
+
+                    $totalDeductionsAvances += app(\App\Services\SalaryAdvanceRecoveryService::class)
+                        ->reserveForPayroll('agent', $agent->id, $mois, $annee, $montantBrut, $totalDeductionsAvances);
+                    if ($totalDeductionsAvances > $montantBrut) {
+                        throw ValidationException::withMessages([
+                            'retenues' => 'Le total des remboursements de prêts et de l’avance sur salaire dépasse le salaire brut de l’agent.',
+                        ]);
                     }
 
                     // Le montant net final
@@ -351,12 +363,12 @@ class PayrollController extends Controller
         // Calcul du Salaire Brut Réel
         $salaireBrut = $salaireBase + $commissionTravail + $commissionCycle + $bonus + $commissionCarnet;
 
-        $avancesList = \App\Models\SalaryAdvance::where('agent_id', $agent->id)
+        $avancesList = \App\Models\PersonnelLoan::where('agent_id', $agent->id)
             ->where('statut', 'en_cours')
             ->get();
 
         // 2. Vérifier s'il existe des déductions personnalisées enregistrées pour ce mois/année précis
-        $deductionsPersonnalisees = DeductionAvance::where('agent_id', $agent->id)
+        $deductionsPersonnalisees = PersonnelLoanRepayment::where('agent_id', $agent->id)
             ->where('mois', $mois)
             ->where('annee', $annee)
             ->get();
@@ -364,10 +376,10 @@ class PayrollController extends Controller
         // 3. Calcul du total des avances à déduire (Aligné sur l'index avec la règle FIFO & Brut)
         if ($salaireEnregistre && in_array(strtolower($salaireEnregistre->statut), ['valide', 'paye'], true)) {
             $totalAvances            = $salaireEnregistre->total_avances;
-            $idsAvancesSelectionnees = $deductionsPersonnalisees->pluck('salary_advance_id')->toArray();
+            $idsAvancesSelectionnees = $deductionsPersonnalisees->pluck('personnel_loan_id')->toArray();
         } elseif ($deductionsPersonnalisees->isNotEmpty()) {
             $totalAvances            = $deductionsPersonnalisees->sum('montant');
-            $idsAvancesSelectionnees = $deductionsPersonnalisees->pluck('salary_advance_id')->toArray();
+            $idsAvancesSelectionnees = $deductionsPersonnalisees->pluck('personnel_loan_id')->toArray();
         } else {
             $totalAvances            = 0;
             $idsAvancesSelectionnees = [];
@@ -377,7 +389,7 @@ class PayrollController extends Controller
                 $avancesTriees = $avancesList->sortBy('created_at');
 
                 foreach ($avancesTriees as $avance) {
-                    $montantTranche = $avance->montant_mensuel ?? 0;
+                    $montantTranche = min((float) ($avance->montant_mensuel ?? 0), (float) ($avance->montant_restant ?? 0));
                     $brutRestant    = $salaireBrut - $totalAvances;
 
                     // Prélèvement uniquement si le brut restant couvre l'intégralité de la tranche
@@ -389,13 +401,22 @@ class PayrollController extends Controller
             }
         }
 
+        $salaryAdvances = SalaryAdvance::where('agent_id', $agent->id)
+            ->where('statut', 'en_cours')
+            ->where('mois_recuperation', $mois)
+            ->where('annee_recuperation', $annee)
+            ->get();
+        if (! $salaireEnregistre || ! in_array(strtolower($salaireEnregistre->statut), ['valide', 'paye'], true)) {
+            $totalAvances += (float) $salaryAdvances->sum('montant');
+        }
+
         // Gestion de l'affichage des tranches dans la vue détaillée
         foreach ($avancesList as $avance) {
             $montantMensuel = $avance->montant_mensuel;
             $nombreTranches = $avance->nombre_tranches ?? 1;
             $dateDepart     = \Carbon\Carbon::parse($avance->created_at ?? now());
 
-            $tranchesPasseesCount = DeductionAvance::where('salary_advance_id', $avance->id)
+            $tranchesPasseesCount = PersonnelLoanRepayment::where('personnel_loan_id', $avance->id)
                 ->where(function ($q) use ($mois, $annee) {
                     $q->where('annee', '<', $annee)
                         ->orWhere(function ($sub) use ($mois, $annee) {
@@ -405,14 +426,14 @@ class PayrollController extends Controller
                 ->whereExists(function ($query) {
                     $query->selectRaw('1')
                         ->from('salaires')
-                        ->whereColumn('salaires.agent_id', 'deductions_avances.agent_id')
-                        ->whereColumn('salaires.mois', 'deductions_avances.mois')
-                        ->whereColumn('salaires.annee', 'deductions_avances.annee')
+                        ->whereColumn('salaires.agent_id', 'personnel_loan_repayments.agent_id')
+                        ->whereColumn('salaires.mois', 'personnel_loan_repayments.mois')
+                        ->whereColumn('salaires.annee', 'personnel_loan_repayments.annee')
                         ->whereIn('salaires.statut', ['valide', 'paye']);
                 })
                 ->sum('nombre_tranches');
 
-            $deductionMoisEnCours = DeductionAvance::where('salary_advance_id', $avance->id)
+            $deductionMoisEnCours = PersonnelLoanRepayment::where('personnel_loan_id', $avance->id)
                 ->where('mois', $mois)
                 ->where('annee', $annee)
                 ->first();
@@ -550,12 +571,12 @@ class PayrollController extends Controller
             ->with(['admin', 'validator'])
             ->get();
 
-        return view('admin.payrolls.preview', compact('salaire', 'carnets', 'cycles', 'bonusManuels', 'avancesList', 'mois', 'annee'));
+        return view('admin.payrolls.preview', compact('salaire', 'carnets', 'cycles', 'bonusManuels', 'avancesList', 'salaryAdvances', 'mois', 'annee'));
     }
 
     // public function updateTranches(Request $request, $id)
     // {
-    //     $avance    = SalaryAdvance::findOrFail($id);
+    //     $avance    = PersonnelLoan::findOrFail($id);
     //     $validated = $request->validate([
     //         'mois'           => ['required', 'integer', 'between:1,12'],
     //         'annee'          => ['required', 'integer', 'between:2000,2100'],
@@ -580,7 +601,7 @@ class PayrollController extends Controller
 
     //     // Si aucune case n'est cochée, on supprime l'enregistrement s'il existait
     //     if (empty($tranchesSelectionnees)) {
-    //         DeductionAvance::where('salary_advance_id', $avance->id)
+    //         PersonnelLoanRepayment::where('personnel_loan_id', $avance->id)
     //             ->where('mois', $mois)
     //             ->where('annee', $annee)
     //             ->delete();
@@ -597,9 +618,9 @@ class PayrollController extends Controller
     //     $montantTotal          = $nombreTranchesCochees * $montantParTranche;
 
     //     // 4. Enregistrer ou mettre à jour UNE SEULE LIGNE globale pour cette avance
-    //     DeductionAvance::updateOrCreate(
+    //     PersonnelLoanRepayment::updateOrCreate(
     //         [
-    //             'salary_advance_id' => $avance->id, // Recherche par avance (1 seule ligne)
+    //             'personnel_loan_id' => $avance->id, // Recherche par avance (1 seule ligne)
     //             'mois'              => $mois,
     //             'annee'             => $annee,
     //         ],
@@ -616,7 +637,7 @@ class PayrollController extends Controller
 
     public function updateTranches(Request $request, $id)
     {
-        $avance    = SalaryAdvance::findOrFail($id);
+        $avance    = PersonnelLoan::findOrFail($id);
         $validated = $request->validate([
             'mois'           => ['required', 'integer', 'between:1,12'],
             'annee'          => ['required', 'integer', 'between:2000,2100'],
@@ -642,7 +663,7 @@ class PayrollController extends Controller
 
         // Si aucune case n'est cochée, on supprime l'enregistrement s'il existait
         if (empty($tranchesSelectionnees)) {
-            DeductionAvance::where('salary_advance_id', $avance->id)
+            PersonnelLoanRepayment::where('personnel_loan_id', $avance->id)
                 ->where('mois', $mois)
                 ->where('annee', $annee)
                 ->delete();
@@ -676,10 +697,10 @@ class PayrollController extends Controller
         $salaireBrut = $salaireBase + $commissionTravail + $commissionCycle + $bonus + $commissionCarnet;
 
         // Calculer les autres déductions déjà appliquées sur D'AUTRES avances pour ce même mois
-        $autresDeductions = DeductionAvance::where('agent_id', $agent->id)
+        $autresDeductions = PersonnelLoanRepayment::where('agent_id', $agent->id)
             ->where('mois', $mois)
             ->where('annee', $annee)
-            ->where('salary_advance_id', '!=', $avance->id)
+            ->where('personnel_loan_id', '!=', $avance->id)
             ->sum('montant');
 
         // Le brut disponible pour cette avance spécifique
@@ -691,9 +712,9 @@ class PayrollController extends Controller
         // -------------------------------------------------------------
 
         // 5. Enregistrer ou mettre à jour la ligne de déduction
-        DeductionAvance::updateOrCreate(
+        PersonnelLoanRepayment::updateOrCreate(
             [
-                'salary_advance_id' => $avance->id,
+                'personnel_loan_id' => $avance->id,
                 'mois'              => $mois,
                 'annee'             => $annee,
             ],
@@ -720,7 +741,7 @@ class PayrollController extends Controller
             return;
         }
 
-        $totalAvances = (float) DeductionAvance::where('agent_id', $agentId)
+        $totalAvances = (float) PersonnelLoanRepayment::where('agent_id', $agentId)
             ->where('mois', $mois)
             ->where('annee', $annee)
             ->sum('montant');

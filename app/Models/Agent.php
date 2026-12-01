@@ -72,6 +72,16 @@ class Agent extends Model implements Auditable
         return $this->hasMany(Bonus::class);
     }
 
+    public function personnelLoans(): HasMany
+    {
+        return $this->hasMany(PersonnelLoan::class);
+    }
+
+    public function salaryAdvances(): HasMany
+    {
+        return $this->hasMany(SalaryAdvance::class);
+    }
+
     /* -------------------------------------------------------------------------- */
     /* LOGIQUE MÉTIER                                                             */
     /* -------------------------------------------------------------------------- */

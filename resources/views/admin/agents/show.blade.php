@@ -9,7 +9,7 @@
             <p class="text-muted mb-0">
                 Espace centralisé de suivi : consultez les informations personnelles, analysez les performances (graphiques
                 de gains),
-                suivez l'historique des attributions de carnets et gérez les demandes d'avances sur salaire.
+                suivez l'historique des attributions de carnets et les prêts et avances liés à la paie.
             </p>
         </div>
 
@@ -60,6 +60,28 @@
                             <p><strong>Mis à jour :</strong> {{ $agent->updated_at->format('d/m/Y') }}</p>
                         </div>
                     </div>
+                    <div class="modal fade" id="salaryAdvanceModal" tabindex="-1" aria-labelledby="salaryAdvanceModalLabel" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <form id="salaryAdvanceForm" action="{{ route('admin.agents.salary-advances.store', $agent->id) }}" method="POST" class="modal-content">
+                                @csrf
+                                <div class="modal-header bg-light">
+                                    <h5 class="modal-title" id="salaryAdvanceModalLabel">Avance sur salaire · {{ $agent->code_agent }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="alert alert-info small">Récupération intégrale en une seule fois sur la prochaine paie après décaissement. Aucun intérêt.</div>
+                                    <label for="salary-advance-amount" class="form-label">Montant (FCFA)</label>
+                                    <input type="number" step="0.01" min="1" max="1000000000" class="form-control mb-3" id="salary-advance-amount" name="montant" required>
+                                    <label for="salary-advance-reason" class="form-label">Motif</label>
+                                    <input type="text" minlength="3" maxlength="1000" class="form-control" id="salary-advance-reason" name="motif" required>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                                    <button type="submit" class="btn btn-primary">Soumettre la demande</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
                     <div class="row mt-3">
                         @can('agents.reset-pin')
                         <div class="col-12 mb-2">
@@ -73,26 +95,28 @@
                         @endcan
                         <div class="mb-3">
                             @php
-                                // On vérifie s'il existe une avance avec le statut 'en_attente'
-                                $hasPendingAdvance = collect($avancesList ?? [])->contains('statut', 'en_attente');
-
-
-                                // $hasActiveOrPending = collect($avancesList ?? [])->whereIn('statut', ['en_attente', 'en_cours'])->isNotEmpty();
+                                $hasPendingLoan = collect($avancesList ?? [])->contains(function ($loan) {
+                                    return $loan->statut === 'en_attente' && $loan->approval_status === 'pending';
+                                });
 
                             @endphp
 
-                            @if ($hasPendingAdvance && auth()->user()->can('advances.create'))
-                                <!-- Alerte si une avance est en attente : Pas de bouton -->
+                            @if ($hasPendingLoan && auth()->user()->can('personnel_loans.create'))
                                 <div class="alert alert-warning py-2 px-3 mb-0 small d-inline-flex align-items-center">
                                     <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                                    <span>Une demande d'avance est actuellement <strong>en attente</strong>. Impossible d'en
-                                        créer une nouvelle pour l'instant.</span>
+                                    <span>Une demande de prêt est en attente de décision.</span>
                                 </div>
-                            @elseif(auth()->user()->can('advances.create'))
-                                <!-- Bouton affiché s'il n'y a pas d'avance en attente bloquante -->
+                            @endif
+                            @if(auth()->user()->can('personnel_loans.create'))
                                 <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
                                     data-bs-target="#avanceModal">
-                                    <i class="bi bi-wallet2 me-1"></i> Gérer les avances sur salaire
+                                    <i class="bi bi-cash-stack me-1"></i> Demander un prêt au personnel
+                                </button>
+                            @endif
+                            @if(auth()->user()->can('salary_advances.create'))
+                                <button type="button" class="btn btn-outline-secondary btn-sm ms-1" data-bs-toggle="modal"
+                                    data-bs-target="#salaryAdvanceModal">
+                                    <i class="bi bi-wallet2 me-1"></i> Demander une avance sur salaire
                                 </button>
                             @endif
                         </div>
@@ -183,12 +207,12 @@
         </div>
     </div>
 
-    <!-- Carte : Gestion et Historique des Avances sur Salaire -->
+    <!-- Historique des prêts au personnel -->
     <div class="card mb-4">
         <div class="card-header bg-light d-flex justify-content-between align-items-center">
-            <h5 class="mb-0 text-dark"><i class="bi bi-wallet2 me-2"></i>Avances sur salaire</h5>
-            <span class="badge bg-secondary">Total validé :
-                {{ number_format($avancesList->whereIn('statut', ['en_cours', 'soldee'])->sum('montant_total'), 0, ',', ' ') }} FCFA
+            <h5 class="mb-0 text-dark"><i class="bi bi-cash-stack me-2"></i>Prêts au personnel</h5>
+            <span class="badge bg-secondary">Solde restant :
+                {{ number_format($avancesList->where('statut', 'en_cours')->sum('montant_restant'), 0, ',', ' ') }} FCFA
             </span>
         </div>
         <div class="card-body">
@@ -198,57 +222,42 @@
                     <thead class="table-light">
                         <tr>
                             <th>Date</th>
-                            <th>Montant</th>
+                            <th>Principal</th>
+                            <th>Taux / intérêt</th>
+                            <th>Total dû</th>
+                            <th>Échéance</th>
+                            <th>Solde</th>
                             <th>Motif</th>
                             <th>Statut</th>
-                            <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($avancesList ?? [] as $avance)
                             <tr>
                                 <td>{{ $avance->created_at->format('d/m/Y H:i') }}</td>
-                                <td class="fw-bold">{{ number_format($avance->montant_total, 0, ',', ' ') }} FCFA</td>
+                                <td class="fw-bold">{{ number_format($avance->montant_principal, 0, ',', ' ') }} FCFA</td>
+                                <td>{{ number_format($avance->taux_interet, 2, ',', ' ') }} % · {{ number_format($avance->interet_total, 0, ',', ' ') }} FCFA</td>
+                                <td>{{ number_format($avance->montant_total, 0, ',', ' ') }} FCFA</td>
+                                <td>{{ number_format($avance->montant_mensuel, 0, ',', ' ') }} × {{ $avance->nombre_tranches }}</td>
+                                <td>{{ number_format($avance->montant_restant, 0, ',', ' ') }} FCFA</td>
                                 <td>{{ $avance->motif ?? 'N/A' }}</td>
                                 <td>
                                     @if ($avance->statut == 'en_attente' && $avance->approval_status === 'approved')
                                         <span class="badge bg-primary">Approuvée - à décaisser</span>
                                     @elseif ($avance->statut == 'en_cours')
                                         <span class="badge bg-success">Décaissée - en remboursement</span>
+                                    @elseif ($avance->statut == 'soldee')
+                                        <span class="badge bg-secondary">Soldé</span>
                                     @elseif($avance->statut == 'rejetee')
                                         <span class="badge bg-danger">Rejeté</span>
                                     @else
                                         <span class="badge bg-warning text-dark">En attente</span>
                                     @endif
                                 </td>
-                                <td class="text-end">
-                                    @if ($avance->statut === 'en_attente' && $avance->approval_status === 'pending' && $avance->created_by === auth()->id())
-                                        <!-- Bouton Modifier -->
-                                        @can('advances.update')
-                                        <button type="button" class="btn btn-sm btn-outline-primary btn-edit-avance"
-                                            data-id="{{ $avance->advance_uid }}"
-                                            data-montant="{{ $avance->montant_total }}"
-                                            data-tranches="{{ $avance->nombre_tranches }}"
-                                            data-motif="{{ $avance->motif }}">Modifier
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
-                                        @endcan
-
-                                        <!-- Bouton Supprimer -->
-                                        @can('advances.delete')
-                                        <button type="button" class="btn btn-outline-danger btn-sm btn-delete-avance"
-                                            data-id="{{ $avance->advance_uid }}" title="Supprimer">Supprimer
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                        @endcan
-                                    @else
-                                        <span class="text-muted small">Aucune action</span>
-                                    @endif
-                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-3">Aucune avance enregistrée pour cet
+                                <td colspan="8" class="text-center text-muted py-3">Aucun prêt au personnel enregistré pour cet
                                     agent.</td>
                             </tr>
                         @endforelse
@@ -256,6 +265,32 @@
                 </table>
             </div>
 
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0 text-dark"><i class="bi bi-wallet2 me-2"></i>Historique des avances sur salaire</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Date</th><th>Montant</th><th>Prochaine paie</th><th>Motif</th><th>Statut</th></tr>
+                </thead>
+                <tbody>
+                    @forelse ($salaryAdvances as $salaryAdvance)
+                        <tr>
+                            <td>{{ $salaryAdvance->created_at->format('d/m/Y') }}</td>
+                            <td>{{ number_format($salaryAdvance->montant, 0, ',', ' ') }} FCFA</td>
+                            <td>{{ $salaryAdvance->mois_recuperation ? str_pad((string) $salaryAdvance->mois_recuperation, 2, '0', STR_PAD_LEFT) . '/' . $salaryAdvance->annee_recuperation : '—' }}</td>
+                            <td>{{ $salaryAdvance->motif }}</td>
+                            <td>{{ $salaryAdvance->statut === 'soldee' ? 'Récupérée' : ($salaryAdvance->statut === 'en_cours' ? 'À récupérer sur la prochaine paie' : ucfirst(str_replace('_', ' ', $salaryAdvance->statut))) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="text-center text-muted py-3">Aucune avance sur salaire enregistrée.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </div>
 
@@ -314,20 +349,19 @@
             </form>
         </div>
     </div>
-    <!-- Modal d'octroi / modification d'avance -->
+    <!-- Modal de demande de prêt au personnel -->
     <div class="modal fade" id="avanceModal" tabindex="-1" aria-labelledby="avanceModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-xl">
             <div class="modal-content">
                 <div class="modal-header bg-light">
                     <h5 class="modal-title" id="avanceModalLabel">
-                        <i class="bi bi-wallet2 me-2"></i> <span id="modal-title-text">Octroyer une avance</span> -
+                        <i class="bi bi-cash-stack me-2"></i> <span id="modal-title-text">Demande de prêt au personnel</span> -
                         {{ $agent->code_agent }}
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
-                <!-- Formulaire unique pointant par défaut vers le store -->
-                <form id="formAvance" action="{{ route('admin.agents.avances.store', $agent->id) }}" method="POST">
+                <form id="formAvance" action="{{ route('admin.agents.personnel-loans.store', $agent->id) }}" method="POST">
                     @csrf
                     <div id="method_override_container"></div>
                     <!-- Insérera @method('PUT') dynamiquement en mode édition -->
@@ -336,27 +370,34 @@
                     <div class="modal-body">
                         <div class="row mb-3">
                             <div class="col-md-6 mb-3">
-                                <label for="montant_total" class="form-label small">Montant Total (FCFA) <span
+                                <label for="montant_principal" class="form-label small">Principal demandé (FCFA) <span
                                         class="text-danger">*</span></label>
-                                <input type="number" step="any" class="form-control form-control-sm"
-                                    id="montant_total" name="montant_total" required>
+                                <input type="number" step="0.01" min="1" class="form-control form-control-sm"
+                                    id="montant_principal" name="montant_principal" required>
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label for="nombre_tranches" class="form-label small">Nombre de tranches <span
+                                <label for="taux_interet" class="form-label small">Taux forfaitaire à l’octroi (%)</label>
+                                <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" id="taux_interet" name="taux_interet" value="0" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="nombre_tranches" class="form-label small">Échéances mensuelles <span
                                         class="text-danger">*</span></label>
                                 <input type="number" class="form-control form-control-sm" id="nombre_tranches"
                                     name="nombre_tranches" required value="1" min="1">
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label for="montant_mensuel_apercu" class="form-label small">Montant mensuel
-                                    estimé</label>
+                                <label for="montant_total_apercu" class="form-label small">Total dû, principal + intérêt</label>
+                                <input type="text" class="form-control form-control-sm bg-white" id="montant_total_apercu" readonly placeholder="Calculé automatiquement">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="montant_mensuel_apercu" class="form-label small">Échéance mensuelle indicative</label>
                                 <input type="text" class="form-control form-control-sm bg-white"
                                     id="montant_mensuel_apercu" readonly placeholder="Auto">
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label for="motif" class="form-label small">Motif</label>
+                                <label for="motif" class="form-label small">Motif <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control form-control-sm" id="motif"
-                                    name="motif">
+                                    name="motif" required minlength="3" maxlength="1000">
                             </div>
                         </div>
                     </div>
@@ -416,6 +457,28 @@
                         }
                     }
                 }
+            });
+
+            const salaryAdvanceModal = document.getElementById('salaryAdvanceModal');
+            const salaryAdvanceForm = document.getElementById('salaryAdvanceForm');
+            salaryAdvanceForm.addEventListener('submit', function(event) {
+                event.preventDefault();
+                fetch(this.action, {
+                    method: 'POST',
+                    body: new FormData(this),
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    }
+                }).then(async response => {
+                    const body = await response.json();
+                    if (!response.ok) throw new Error(body.message || 'Impossible d’enregistrer la demande.');
+                    return body;
+                }).then(body => {
+                    bootstrap.Modal.getInstance(salaryAdvanceModal).hide();
+                    Swal.fire({ icon: 'success', title: 'Demande enregistrée', text: body.message }).then(() => location.reload());
+                }).catch(error => Swal.fire('Action impossible', error.message, 'error'));
             });
 
             // Charger les données par défaut (7 derniers jours)
@@ -652,16 +715,21 @@
 
 
         document.addEventListener('DOMContentLoaded', function() {
-            const montantInput = document.getElementById('montant_total');
+            const principalInput = document.getElementById('montant_principal');
+            const rateInput = document.getElementById('taux_interet');
             const tranchesInput = document.getElementById('nombre_tranches');
+            const totalDuePreview = document.getElementById('montant_total_apercu');
             const apercuInput = document.getElementById('montant_mensuel_apercu');
             const formAvance = document.getElementById('formAvance');
             let modalEl = document.getElementById('avanceModal');
 
-            // Calcul automatique du montant mensuel
+            // Affiche le montant dû après application unique du taux forfaitaire.
             function calculerMensuel() {
-                let total = parseFloat(montantInput.value) || 0;
+                let principal = parseFloat(principalInput.value) || 0;
+                let rate = parseFloat(rateInput.value) || 0;
+                let total = principal + Math.round((principal * rate / 100) * 100) / 100;
                 let tranches = parseInt(tranchesInput.value) || 1;
+                totalDuePreview.value = total > 0 ? total.toLocaleString('fr-FR') + ' FCFA' : '';
                 if (tranches > 0) {
                     let mensuel = total / tranches;
                     apercuInput.value = mensuel.toLocaleString('fr-FR') + ' FCFA';
@@ -670,8 +738,9 @@
                 }
             }
 
-            if (montantInput && tranchesInput) {
-                montantInput.addEventListener('input', calculerMensuel);
+            if (principalInput && rateInput && tranchesInput) {
+                principalInput.addEventListener('input', calculerMensuel);
+                rateInput.addEventListener('input', calculerMensuel);
                 tranchesInput.addEventListener('input', calculerMensuel);
             }
 
@@ -680,12 +749,13 @@
                 let btnEdit = e.target.closest('.btn-edit-avance');
                 if (btnEdit) {
                     let uid = btnEdit.getAttribute('data-id');
-                    let montant = btnEdit.getAttribute('data-montant');
+                    let montant = btnEdit.getAttribute('data-principal');
+                    let taux = btnEdit.getAttribute('data-taux');
                     let tranches = btnEdit.getAttribute('data-tranches');
                     let motif = btnEdit.getAttribute('data-motif');
 
                     // 1. Changer l'action du formulaire vers la route de mise à jour avec l'UID
-                    formAvance.action = `/admin/avances/${uid}`;
+                    formAvance.action = `/admin/personnel-loans/${uid}`;
 
                     // 2. Injecter ou mettre à jour la méthode PUT
                     let methodContainer = formAvance.querySelector('#method_override_container');
@@ -697,7 +767,8 @@
                     methodContainer.innerHTML = '<input type="hidden" name="_method" value="PUT">';
 
                     // 3. Pré-remplir les champs du formulaire instantanément
-                    if (montantInput) montantInput.value = montant;
+                    if (principalInput) principalInput.value = montant;
+                    if (rateInput) rateInput.value = taux;
                     if (tranchesInput) tranchesInput.value = tranches;
 
                     let motifInput = document.getElementById('motif');
@@ -724,11 +795,12 @@
             if (modalEl) {
                 modalEl.addEventListener('hidden.bs.modal', function() {
                     formAvance.reset();
-                    formAvance.action = "{{ route('admin.agents.avances.store', $agent->id) }}";
+                    formAvance.action = "{{ route('admin.agents.personnel-loans.store', $agent->id) }}";
                     let methodContainer = document.getElementById('method_override_container');
                     if (methodContainer) methodContainer.innerHTML = '';
 
                     if (apercuInput) apercuInput.value = '';
+                    if (totalDuePreview) totalDuePreview.value = '';
                     let titleEl = document.getElementById('avanceModalLabel');
                     if (titleEl) titleEl.innerHTML =
                         `<i class="bi bi-plus-circle me-2"></i> Nouvelle avance`;
@@ -804,7 +876,7 @@
                         cancelButtonText: 'Annuler'
                     }).then((result) => {
                         if (result.isConfirmed) {
-                            fetch(`/admin/avances/${id}`, {
+                            fetch(`/admin/personnel-loans/${id}`, {
                                     method: 'DELETE',
                                     headers: {
                                         'X-CSRF-TOKEN': '{{ csrf_token() }}',

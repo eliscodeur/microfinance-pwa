@@ -407,7 +407,7 @@
         </div>
         @endif
 
-        @if(auth()->user()->can('employees.view') || auth()->user()->can('employees.create') || auth()->user()->can('employees.update') || auth()->user()->can('payroll.view') || auth()->user()->can('advances.view') || auth()->user()->can('commissions.view'))
+        @if(auth()->user()->can('employees.view') || auth()->user()->can('employees.create') || auth()->user()->can('employees.update') || auth()->user()->can('payroll.view') || auth()->user()->can('personnel_loans.view') || auth()->user()->can('salary_advances.view') || auth()->user()->can('commissions.view'))
             <div class="sidebar-header nav-section-title">Ressources humaines</div>
         @endif
 
@@ -445,9 +445,9 @@
             </div>
         @endcan
 
-        @if(auth()->user()->can('payroll.view') || auth()->user()->can('advances.view'))
+        @if(auth()->user()->can('payroll.view') || auth()->user()->can('personnel_loans.view') || auth()->user()->can('salary_advances.view'))
             <a href="#payrollSub" data-bs-toggle="collapse" aria-expanded="{{ $payrollMenuOpen ? 'true' : 'false' }}"
-                class="menu-toggle {{ $payrollMenuOpen ? 'active' : '' }}" title="Salaires & Avances">
+                class="menu-toggle {{ $payrollMenuOpen ? 'active' : '' }}" title="Salaires, prêts et avances">
                 <i class="bi bi-wallet2"></i> <span>Salaires & Avances</span>
             </a>
             <div class="collapse {{ $payrollMenuOpen ? 'show' : '' }} submenu" id="payrollSub" data-bs-parent="#sidebarNav">
@@ -457,7 +457,11 @@
                     <a href="{{ route('admin.payrolls.employes.index') }}"
                         class="{{ request()->routeIs('admin.payrolls.employes.*') ? 'active' : '' }}">Salaires employés</a>
                 @endcan
-                @can('advances.view')
+                @can('personnel_loans.view')
+                    <a href="{{ route('admin.personnel-loans.index') }}"
+                        class="{{ request()->routeIs('admin.personnel-loans.*') ? 'active' : '' }}">Prêts au personnel</a>
+                @endcan
+                @can('salary_advances.view')
                     <a href="{{ route('admin.payrolls.avance') }}"
                         class="{{ request()->routeIs('admin.payrolls.avance') ? 'active' : '' }}">Avances sur salaire</a>
                 @endcan

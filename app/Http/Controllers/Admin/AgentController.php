@@ -5,6 +5,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Agent;
 use App\Models\Carnet;
 use App\Models\CarnetAgentHistory;
+use App\Models\PersonnelLoan;
 use App\Models\SalaryAdvance;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -107,11 +108,12 @@ class AgentController extends Controller
             ->whereNull('unassigned_at')
             ->orderBy('assigned_at', 'desc')
             ->get();
-        $avancesList = SalaryAdvance::where('agent_id', $agent->id)
+        $avancesList = PersonnelLoan::where('agent_id', $agent->id)
             ->latest()
             ->get();
+        $salaryAdvances = SalaryAdvance::where('agent_id', $agent->id)->latest()->get();
 
-        return view('admin.agents.show', compact('agent', 'carnetsCount', 'history', 'avancesList'));
+        return view('admin.agents.show', compact('agent', 'carnetsCount', 'history', 'avancesList', 'salaryAdvances'));
     }
 
     public function getAgentsExceptCurrent(string $historyUlid)
