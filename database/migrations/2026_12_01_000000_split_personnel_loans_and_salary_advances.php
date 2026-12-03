@@ -13,7 +13,7 @@ return new class extends Migration
         Schema::rename('deductions_avances', 'personnel_loan_repayments');
 
         Schema::table('personnel_loans', function (Blueprint $table) {
-            $table->char('loan_uid', 26)->nullable()->unique();
+            $table->char('loan_uid', 26)->nullable()->unique('pl_loan_uid_uq');
             $table->decimal('montant_principal', 12, 2)->default(0);
             $table->decimal('taux_interet', 8, 4)->default(0);
             $table->decimal('interet_total', 12, 2)->default(0);
@@ -50,40 +50,66 @@ return new class extends Migration
 
         Schema::create('salary_advances', function (Blueprint $table) {
             $table->id();
-            $table->char('advance_uid', 26)->unique();
-            $table->foreignId('agent_id')->nullable()->constrained('agents')->nullOnDelete();
-            $table->foreignId('employe_administratif_id')->nullable()->constrained('employe_administratifs')->nullOnDelete();
+            $table->char('advance_uid', 26)->unique('sa_advance_uid_uq');
+            $table->foreignId('agent_id')
+                ->nullable()
+                ->constrained('agents', 'id', 'sa_agent_fk')
+                ->nullOnDelete();
+            $table->foreignId('employe_administratif_id')
+                ->nullable()
+                ->constrained('employe_administratifs', 'id', 'sa_emp_admin_fk')
+                ->nullOnDelete();
             $table->decimal('montant', 12, 2);
             $table->unsignedTinyInteger('mois_recuperation')->nullable();
             $table->unsignedSmallInteger('annee_recuperation')->nullable();
             $table->string('statut')->default('en_attente');
             $table->text('motif')->nullable();
-            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('created_by')
+                ->nullable()
+                ->constrained('users', 'id', 'sa_created_by_fk')
+                ->nullOnDelete();
+            $table->foreignId('approved_by')
+                ->nullable()
+                ->constrained('users', 'id', 'sa_approved_by_fk')
+                ->nullOnDelete();
             $table->timestamp('approved_at')->nullable();
-            $table->foreignId('rejected_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('rejected_by')
+                ->nullable()
+                ->constrained('users', 'id', 'sa_rejected_by_fk')
+                ->nullOnDelete();
             $table->timestamp('rejected_at')->nullable();
             $table->text('rejection_reason')->nullable();
-            $table->foreignId('disbursed_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('disbursed_by')
+                ->nullable()
+                ->constrained('users', 'id', 'sa_disbursed_by_fk')
+                ->nullOnDelete();
             $table->timestamp('disbursed_at')->nullable();
             $table->timestamps();
-            $table->index(['agent_id', 'statut']);
-            $table->index(['employe_administratif_id', 'statut']);
-            $table->index(['annee_recuperation', 'mois_recuperation']);
+            $table->index(['agent_id', 'statut'], 'sa_agent_statut_idx');
+            $table->index(['employe_administratif_id', 'statut'], 'sa_emp_admin_statut_idx');
+            $table->index(['annee_recuperation', 'mois_recuperation'], 'sa_annee_mois_recup_idx');
         });
 
         Schema::create('salary_advance_repayments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('salary_advance_id')->constrained('salary_advances')->cascadeOnDelete();
-            $table->foreignId('agent_id')->nullable()->constrained('agents')->nullOnDelete();
-            $table->foreignId('employe_administratif_id')->nullable()->constrained('employe_administratifs')->nullOnDelete();
+            $table->foreignId('salary_advance_id')
+                ->constrained('salary_advances', 'id', 'sar_salary_advance_fk')
+                ->cascadeOnDelete();
+            $table->foreignId('agent_id')
+                ->nullable()
+                ->constrained('agents', 'id', 'sar_agent_fk')
+                ->nullOnDelete();
+            $table->foreignId('employe_administratif_id')
+                ->nullable()
+                ->constrained('employe_administratifs', 'id', 'sar_emp_admin_fk')
+                ->nullOnDelete();
             $table->unsignedTinyInteger('mois');
             $table->unsignedSmallInteger('annee');
             $table->decimal('montant', 12, 2);
             $table->string('statut')->default('prepare');
             $table->timestamps();
-            $table->unique('salary_advance_id');
-            $table->index(['agent_id', 'mois', 'annee']);
+            $table->unique('salary_advance_id', 'sar_salary_advance_uq');
+            $table->index(['agent_id', 'mois', 'annee'], 'sar_agent_mois_annee_idx');
             $table->index(['employe_administratif_id', 'mois', 'annee'], 'sar_emp_admin_mois_annee_idx');
         });
     }
@@ -117,7 +143,9 @@ return new class extends Migration
             Schema::rename('personnel_loan_repayments', 'deductions_avances');
 
             Schema::table('salary_advances', function (Blueprint $table) {
-                $table->dropUnique('personnel_loans_loan_uid_unique');
+                if (Schema::hasIndex('salary_advances', 'pl_loan_uid_uq')) {
+                    $table->dropUnique('pl_loan_uid_uq');
+                }
                 $table->dropColumn(['loan_uid', 'montant_principal', 'taux_interet', 'interet_total']);
             });
         } finally {
