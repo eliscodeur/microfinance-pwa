@@ -51,40 +51,30 @@ return new class extends Migration
         Schema::create('salary_advances', function (Blueprint $table) {
             $table->id();
             $table->char('advance_uid', 26)->unique('sa_advance_uid_uq');
-            $table->foreignId('agent_id')
-                ->nullable()
-                ->constrained('agents', 'id', 'sa_agent_fk')
-                ->nullOnDelete();
-            $table->foreignId('employe_administratif_id')
-                ->nullable()
-                ->constrained('employe_administratifs', 'id', 'sa_emp_admin_fk')
-                ->nullOnDelete();
+            $table->unsignedBigInteger('agent_id')->nullable();
+            $table->unsignedBigInteger('employe_administratif_id')->nullable();
             $table->decimal('montant', 12, 2);
             $table->unsignedTinyInteger('mois_recuperation')->nullable();
             $table->unsignedSmallInteger('annee_recuperation')->nullable();
             $table->string('statut')->default('en_attente');
             $table->text('motif')->nullable();
-            $table->foreignId('created_by')
-                ->nullable()
-                ->constrained('users', 'id', 'sa_created_by_fk')
-                ->nullOnDelete();
-            $table->foreignId('approved_by')
-                ->nullable()
-                ->constrained('users', 'id', 'sa_approved_by_fk')
-                ->nullOnDelete();
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->unsignedBigInteger('approved_by')->nullable();
             $table->timestamp('approved_at')->nullable();
-            $table->foreignId('rejected_by')
-                ->nullable()
-                ->constrained('users', 'id', 'sa_rejected_by_fk')
-                ->nullOnDelete();
+            $table->unsignedBigInteger('rejected_by')->nullable();
             $table->timestamp('rejected_at')->nullable();
             $table->text('rejection_reason')->nullable();
-            $table->foreignId('disbursed_by')
-                ->nullable()
-                ->constrained('users', 'id', 'sa_disbursed_by_fk')
-                ->nullOnDelete();
+            $table->unsignedBigInteger('disbursed_by')->nullable();
             $table->timestamp('disbursed_at')->nullable();
             $table->timestamps();
+
+            $table->foreign('agent_id', 'sa_agent_fk')->references('id')->on('agents')->nullOnDelete();
+            $table->foreign('employe_administratif_id', 'sa_emp_admin_fk')->references('id')->on('employe_administratifs')->nullOnDelete();
+            $table->foreign('created_by', 'sa_created_by_fk')->references('id')->on('users')->nullOnDelete();
+            $table->foreign('approved_by', 'sa_approved_by_fk')->references('id')->on('users')->nullOnDelete();
+            $table->foreign('rejected_by', 'sa_rejected_by_fk')->references('id')->on('users')->nullOnDelete();
+            $table->foreign('disbursed_by', 'sa_disbursed_by_fk')->references('id')->on('users')->nullOnDelete();
+
             $table->index(['agent_id', 'statut'], 'sa_agent_statut_idx');
             $table->index(['employe_administratif_id', 'statut'], 'sa_emp_admin_statut_idx');
             $table->index(['annee_recuperation', 'mois_recuperation'], 'sa_annee_mois_recup_idx');
@@ -92,22 +82,19 @@ return new class extends Migration
 
         Schema::create('salary_advance_repayments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('salary_advance_id')
-                ->constrained('salary_advances', 'id', 'sar_salary_advance_fk')
-                ->cascadeOnDelete();
-            $table->foreignId('agent_id')
-                ->nullable()
-                ->constrained('agents', 'id', 'sar_agent_fk')
-                ->nullOnDelete();
-            $table->foreignId('employe_administratif_id')
-                ->nullable()
-                ->constrained('employe_administratifs', 'id', 'sar_emp_admin_fk')
-                ->nullOnDelete();
+            $table->unsignedBigInteger('salary_advance_id');
+            $table->unsignedBigInteger('agent_id')->nullable();
+            $table->unsignedBigInteger('employe_administratif_id')->nullable();
             $table->unsignedTinyInteger('mois');
             $table->unsignedSmallInteger('annee');
             $table->decimal('montant', 12, 2);
             $table->string('statut')->default('prepare');
             $table->timestamps();
+
+            $table->foreign('salary_advance_id', 'sar_salary_advance_fk')->references('id')->on('salary_advances')->cascadeOnDelete();
+            $table->foreign('agent_id', 'sar_agent_fk')->references('id')->on('agents')->nullOnDelete();
+            $table->foreign('employe_administratif_id', 'sar_emp_admin_fk')->references('id')->on('employe_administratifs')->nullOnDelete();
+
             $table->unique('salary_advance_id', 'sar_salary_advance_uq');
             $table->index(['agent_id', 'mois', 'annee'], 'sar_agent_mois_annee_idx');
             $table->index(['employe_administratif_id', 'mois', 'annee'], 'sar_emp_admin_mois_annee_idx');
