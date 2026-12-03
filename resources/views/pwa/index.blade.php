@@ -140,7 +140,8 @@
                 const aujourdhui = new Date(maintenant - offset).toISOString().split('T')[0];
 
                 // 2. Récupérer les données
-                const toutesCollectes = await db.collectes.toArray();
+                const toutesCollectes = (await db.collectes.toArray())
+                    .filter(collecte => !collecte.cancelled_at);
 
                 const duJour = toutesCollectes.filter(c => {
 

@@ -150,7 +150,9 @@
                     activeDB.clients.toArray(),
                     activeDB.carnets.toArray(),
                     activeDB.cycles.toArray(),
-                    activeDB.collectes.toArray()
+                    activeDB.collectes.toArray().then(collectes =>
+                        collectes.filter(collecte => !collecte.cancelled_at)
+                    )
                 ]);
 
                 const clientsTries = clients.sort((a, b) => {

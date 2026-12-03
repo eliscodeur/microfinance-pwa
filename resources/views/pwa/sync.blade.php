@@ -46,10 +46,19 @@
                             <span id="count-collectes"
                                 class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
                         </div>
+                        <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                            <span class="text-secondary">Événements d’audit</span>
+                            <span id="count-audit-events"
+                                class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
+                        </div>
                         <div class="d-flex justify-content-between align-items-center pt-3">
                             <span class="fw-bold text-dark">Montant total</span>
                             <span id="total-amount" class="h4 fw-bold text-primary mb-0 shimmer-loading">0 FCFA</span>
                         </div>
+                    </div>
+                    <p id="offline-access-message" class="small text-muted mt-3 mb-0"></p>
+                    <div id="storage-warning" class="alert alert-warning small mt-3 mb-0 d-none">
+                        Le navigateur ne garantit pas la conservation de ces données. Ne videz pas les données du site avant leur synchronisation.
                     </div>
                 </div>
             </div>
@@ -255,7 +264,8 @@
             getAgentDB,
             populateDatabase,
             DBManager,
-            db
+            db,
+            recordAgentActivity
         } from '/js/db-manager.js';
 
         const getMatricule = () => localStorage.getItem('current_agent_matricule');
@@ -273,6 +283,20 @@
                 if (database && !database.isOpen()) await database.open();
 
                 await window.rafraichirResumeSync();
+                const matricule = getMatricule();
+                const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
+                const offlineMessage = document.getElementById('offline-access-message');
+                if (offlineMessage && authData?.offline_access_until) {
+                    const expiresAt = new Date(authData.offline_access_until);
+                    offlineMessage.textContent = `Accès local autorisé jusqu’au ${expiresAt.toLocaleString('fr-FR')}.`;
+                    if (expiresAt.getTime() - Date.now() <= 48 * 60 * 60 * 1000) {
+                        offlineMessage.classList.add('text-danger', 'fw-bold');
+                        offlineMessage.textContent += ' Reconnectez-vous bientôt pour renouveler cette autorisation.';
+                    }
+                }
+                if (localStorage.getItem('pwa_storage_persisted') !== 'true') {
+                    document.getElementById('storage-warning')?.classList.remove('d-none');
+                }
 
                 const btnSync = document.getElementById('btn-sync');
                 if (btnSync) {
@@ -287,7 +311,7 @@
                             showCancelButton: true,
                             confirmButtonText: 'Oui, synchroniser',
                             cancelButtonText: 'Annuler',
-                            confirmButtonColor: '#198754', // Vert Bootstrap (modifiable selon ton thème)
+                            confirmButtonColor: '#198754',
                             cancelButtonColor: '#6c757d'
                         }).then((result) => {
                             if (result.isConfirmed) {
@@ -309,13 +333,16 @@
             if (!database) return;
             if (!database.isOpen()) await database.open();
 
-            const pColl = await database.collectes.where('synced').equals(0).toArray();
+            const pColl = (await database.collectes.where('synced').equals(0).toArray())
+                .filter(collecte => !collecte.cancelled_at);
             const pCyc = await database.cycles.where('synced').equals(0).count();
+            const pEvents = await database.activity_events.where('synced').equals(0).count();
             const total = pColl.reduce((sum, c) => sum + parseFloat(c.montant || 0), 0);
 
             if (document.getElementById('count-collectes')) document.getElementById('count-collectes').innerText =
                 pColl.length;
             if (document.getElementById('count-cycles')) document.getElementById('count-cycles').innerText = pCyc;
+            if (document.getElementById('count-audit-events')) document.getElementById('count-audit-events').innerText = pEvents;
             if (document.getElementById('total-amount')) {
                 document.getElementById('total-amount').innerText = new Intl.NumberFormat('fr-FR').format(total) +
                     ' FCFA';
@@ -376,11 +403,24 @@
             }
 
             const database = getAgentDB();
-            const cycles = await database.cycles.where('synced').equals(0).toArray();
-            const collectes = await database.collectes.where('synced').equals(0).toArray();
-            const agents = await database.agents.where('synced').equals(0).toArray();
-
             try {
+                await recordAgentActivity({
+                    event: 'agent_sync_started',
+                    payload: { reason: 'manual_or_resume' }
+                });
+                await synchroniserEvenements();
+
+                const cycles = await database.cycles.where('synced').equals(0).toArray();
+                const collectes = (await database.collectes.where('synced').equals(0).toArray())
+                    .filter(collecte => !collecte.cancelled_at);
+                const agents = await database.agents.where('synced').equals(0).toArray();
+
+                if (!cycles.length && !collectes.length && !agents.length) {
+                    await window.rafraichirResumeSync();
+                    Swal.fire('Journal synchronisé', 'Les événements d’audit en attente ont été transmis au serveur.', 'success');
+                    return;
+                }
+
                 const authRes = await fetch(
                     `{{ route('pwa.check-sync-permission') }}?matricule=${getMatricule()}&t=${Date.now()}`, {
                         method: 'GET',
@@ -392,14 +432,26 @@
                         }
                     });
 
+                if (authRes.redirected && new URL(authRes.url).pathname === '/agent/login') {
+                    window.location.replace('/agent/login');
+                    throw new Error('Session serveur expirée. Connectez-vous en ligne pour synchroniser.');
+                }
                 if (!authRes.ok) {
                     throw new Error("Erreur de communication avec le serveur.");
+                }
+                if (!authRes.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error('Réponse serveur invalide. Connectez-vous en ligne puis réessayez.');
                 }
 
                 const auth = await authRes.json();
 
                 // Si le serveur refuse car can_sync est à false
                 if (!auth.can_sync) {
+                    await recordAgentActivity({
+                        event: 'agent_sync_failed',
+                        payload: { reason: 'synchronization_not_authorized' }
+                    });
+                    await synchroniserEvenements();
                     Swal.fire({
                         icon: 'info',
                         title: 'Synchronisation suspendue',
@@ -505,15 +557,47 @@
 
                 updateStatusUI("Envoi au serveur...");
 
-                const response = await fetch("{{ route('pwa.sync-data-post') }}", {
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                let response = await fetch("{{ route('pwa.sync-data-post') }}", {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfMeta?.content || ''
                     },
                     body: JSON.stringify(syncJob)
                 });
+
+                if (response.status === 419) {
+                    const tokenResponse = await fetch('/refresh-csrf', {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    });
+                    if (!tokenResponse.ok) {
+                        throw new Error('Session serveur expirée. Connectez-vous en ligne; les données locales sont conservées.');
+                    }
+                    const tokenData = await tokenResponse.json();
+                    if (csrfMeta) csrfMeta.content = tokenData.token;
+                    response = await fetch("{{ route('pwa.sync-data-post') }}", {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': tokenData.token
+                        },
+                        body: JSON.stringify(syncJob)
+                    });
+                }
+
+                if (response.redirected && new URL(response.url).pathname === '/agent/login') {
+                    window.location.replace('/agent/login');
+                    throw new Error('Session serveur expirée. Connectez-vous en ligne; les données locales sont conservées.');
+                }
+                if (!response.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error('Réponse serveur invalide. Vérifiez votre connexion puis réessayez.');
+                }
 
                 const result = await response.json();
 
@@ -524,11 +608,25 @@
                 }
 
                 savePendingSyncJob(result.batch);
+                await recordAgentActivity({
+                    event: 'agent_sync_submitted',
+                    entity_type: 'sync_batch',
+                    entity_uid: result.batch.sync_uuid,
+                    payload: {
+                        collectes: collectes.length,
+                        cycles: cycles.length
+                    }
+                });
+                await synchroniserEvenements(result.batch.sync_uuid);
 
                 updateStatusUI("Attente validation Admin...");
                 await surveillerLeBatch(result.batch.sync_uuid);
 
             } catch (error) {
+                await recordAgentActivity({
+                    event: 'agent_sync_failed',
+                    payload: { reason: 'batch_submission_failed', message: error.message }
+                });
                 // Affichage propre du motif de refus automatique dans SweetAlert2
                 Swal.fire({
                     icon: 'warning',
@@ -585,7 +683,26 @@
                             }
                         });
 
-                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        if (res.redirected && new URL(res.url).pathname === '/agent/login') {
+                            window.location.replace("{{ route('agent.login') }}");
+                            return;
+                        }
+                        if (!res.headers.get('content-type')?.includes('application/json')) {
+                            window.location.replace("{{ route('agent.login') }}");
+                            return;
+                        }
+                        if (!res.ok) {
+                            if ([403, 404].includes(res.status)) {
+                                const errorData = await res.json();
+                                Swal.fire(
+                                    'Suivi interrompu',
+                                    errorData.message || 'Le serveur ne permet plus de suivre cette synchronisation. Les données locales sont conservées.',
+                                    'warning'
+                                );
+                                return;
+                            }
+                            throw new Error(`HTTP ${res.status}`);
+                        }
 
                         const data = await res.json();
                         const statut = data?.batch?.status || data?.status;
@@ -626,15 +743,37 @@
 
                 if (serverData.data) {
                     await populateDatabase(serverData.data, {
-                        replaceAll: true
+                        replaceAll: false
                     });
+                    const matricule = getMatricule();
+                    const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
+                    if (authData && serverData.data.offline_access_until) {
+                        authData.offline_access_until = serverData.data.offline_access_until;
+                        authData.offline_last_seen_at = serverData.data.server_time;
+                        localStorage.setItem(`auth_v1_${matricule}`, JSON.stringify(authData));
+                    }
                 }
 
                 clearPendingSyncJob();
+                let auditPending = false;
+                try {
+                    await recordAgentActivity({
+                        event: 'agent_sync_completed',
+                        entity_type: 'sync_batch',
+                        entity_uid: serverData.batch?.sync_uuid || null,
+                        payload: { status: 'approved' }
+                    });
+                    await synchroniserEvenements(serverData.batch?.sync_uuid);
+                } catch (auditError) {
+                    auditPending = true;
+                    console.error('Synchronisation métier terminée, journal d’audit encore en attente.', auditError);
+                }
                 Swal.fire({
                     icon: 'success',
-                    title: 'Terminé !',
-                    text: 'Synchronisation réussie.',
+                    title: auditPending ? 'Collectes confirmées' : 'Terminé !',
+                    text: auditPending
+                        ? 'Les collectes sont confirmées. Les événements d’audit seront renvoyés à la prochaine tentative.'
+                        : 'Synchronisation réussie.',
                     timer: 2000,
                     showConfirmButton: false
                 });
@@ -669,6 +808,83 @@
             localStorage.removeItem(getSyncKey());
         }
 
+        async function synchroniserEvenements(syncUuid = null) {
+            const database = getAgentDB();
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            const pendingEvents = await database.activity_events
+                .where('synced').equals(0)
+                .sortBy('sequence');
+
+            for (let index = 0; index < pendingEvents.length; index += 100) {
+                const batch = pendingEvents.slice(index, index + 100);
+                let response = await fetch("{{ route('pwa.activity-events') }}", {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfMeta?.content || ''
+                    },
+                    body: JSON.stringify({ events: batch, sync_uuid: syncUuid })
+                });
+
+                if (response.status === 419) {
+                    const tokenResponse = await fetch('/refresh-csrf', {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    });
+                    if (!tokenResponse.ok) {
+                        throw new Error('Session serveur expirée. Reconnectez-vous en ligne; les données locales sont conservées.');
+                    }
+                    const tokenData = await tokenResponse.json();
+                    if (csrfMeta) csrfMeta.content = tokenData.token;
+                    response = await fetch("{{ route('pwa.activity-events') }}", {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': tokenData.token
+                        },
+                        body: JSON.stringify({ events: batch, sync_uuid: syncUuid })
+                    });
+                }
+
+                if (response.redirected && new URL(response.url).pathname === '/agent/login') {
+                    window.location.replace('/agent/login');
+                    throw new Error('Session serveur expirée. Reconnectez-vous en ligne; les données locales sont conservées.');
+                }
+
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || 'Le journal d’audit n’a pas pu être synchronisé.');
+                }
+
+                const accepted = new Set(result.accepted_event_uuids || []);
+                await database.transaction('rw', database.activity_events, async () => {
+                    for (const event of batch) {
+                        if (accepted.has(event.uuid)) {
+                            await database.activity_events.update(event.uuid, {
+                                synced: 1,
+                                received_at: new Date().toISOString(),
+                                sync_uuid: syncUuid
+                            });
+                        }
+                    }
+                });
+                const matricule = getMatricule();
+                const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
+                if (authData && result.offline_access_until) {
+                    authData.offline_access_until = result.offline_access_until;
+                    authData.offline_last_seen_at = result.server_time;
+                    localStorage.setItem(`auth_v1_${matricule}`, JSON.stringify(authData));
+                    localStorage.setItem('last_sync', result.server_time);
+                }
+            }
+
+            await window.rafraichirResumeSync();
+        }
+
         async function initialiserDonneesSiVide() {
             try {
                 const database = getAgentDB();
@@ -687,16 +903,26 @@
                 });
 
                 const res = await fetch("{{ route('pwa.initial-data') }}?t=" + Date.now());
+                if (res.redirected && new URL(res.url).pathname === '/agent/login') {
+                    window.location.replace("{{ route('agent.login') }}");
+                    return;
+                }
                 if (!res.ok) throw new Error("Session expirée");
+                if (!res.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error("Réponse serveur invalide. Connectez-vous en ligne puis réessayez.");
+                }
 
                 const result = await res.json();
+                if (result.success === false) {
+                    throw new Error(result.message || "Les données initiales n’ont pas pu être chargées.");
+                }
                 console.log("Données initiales reçues:", result);
 
                 const payload = result.data || result;
 
                 // Enregistrement Agent
                 const matricule = getMatricule();
-                const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`));
+                const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
                 if (authData && payload.agent) {
                     await database.agents.put({
                         id: Number(payload.agent.id),
@@ -709,15 +935,26 @@
                 }
                 // console.log("Données initiales reçues:", payload);
                 // return
-                await populateDatabase(payload, {
-                    replaceAll: true
-                });
+                await populateDatabase(payload);
 
-                localStorage.setItem('last_sync', new Date().toISOString());
+                if (authData && result.offline_access_until) {
+                    authData.offline_access_until = result.offline_access_until;
+                    authData.offline_last_seen_at = result.server_time;
+                    localStorage.setItem(`auth_v1_${matricule}`, JSON.stringify(authData));
+                }
+                localStorage.setItem('last_sync', result.server_time || new Date().toISOString());
                 window.location.replace("{{ route('pwa.index') }}");
 
             } catch (e) {
-                if (e.message.includes("Session")) window.location.href = "{{ route('agent.login') }}";
+                if (e.message.includes("Session")) {
+                    window.location.href = "{{ route('agent.login') }}";
+                    return;
+                }
+                Swal.fire(
+                    'Initialisation impossible',
+                    e.message || 'Les données locales sont conservées. Vérifiez votre connexion puis réessayez.',
+                    'error'
+                );
             }
         }
 
@@ -733,14 +970,49 @@
         async function annulerAttenteBatch() {
             const job = getPendingSyncJob();
             if (job) {
-                fetch(`{{ route('pwa.sync-batches.cancel', ['syncUuid' => ':uuid']) }}`.replace(':uuid', job
-                    .sync_uuid), {
+                try {
+                    let response = await fetch(`{{ route('pwa.sync-batches.cancel', ['syncUuid' => ':uuid']) }}`.replace(':uuid', job
+                        .sync_uuid), {
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: {
-                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
                         }
                     });
+                    if (response.status === 419) {
+                        const tokenResponse = await fetch('/refresh-csrf', {
+                            credentials: 'same-origin',
+                            cache: 'no-store'
+                        });
+                        if (!tokenResponse.ok) {
+                            throw new Error('Session serveur expirée. Le suivi local est conservé.');
+                        }
+                        const tokenData = await tokenResponse.json();
+                        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                        if (csrfMeta) csrfMeta.content = tokenData.token;
+                        response = await fetch(`{{ route('pwa.sync-batches.cancel', ['syncUuid' => ':uuid']) }}`.replace(':uuid', job
+                            .sync_uuid), {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': tokenData.token
+                            }
+                        });
+                    }
+                    if (response.redirected && new URL(response.url).pathname === '/agent/login') {
+                        window.location.replace("{{ route('agent.login') }}");
+                        return;
+                    }
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.message || 'La synchronisation n’a pas pu être annulée.');
+                    }
+                } catch (error) {
+                    Swal.fire('Annulation impossible', error.message || 'Vérifiez votre connexion puis réessayez.', 'error');
+                    return;
+                }
             }
             clearPendingSyncJob();
             location.reload();

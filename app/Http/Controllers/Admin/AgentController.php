@@ -290,15 +290,16 @@ class AgentController extends Controller
         // 2. Vérification : A-t-il un HISTORIQUE (collectes ou anciennes attributions) ?
         // On suppose que tu as une table 'collectes' ou 'attributions_history'
         $hasHistory = DB::table('collectes')->where('agent_id', $id)->exists();
+        $hasAuditHistory = $agent->activityLogs()->exists();
 
-        if ($hasCurrentClients || $hasHistory) {
+        if ($hasCurrentClients || $hasHistory || $hasAuditHistory) {
             return response()->json([
                 'success' => false,
-                'message' => "Interdit : Cet agent a un historique d'activité (collectes ou clients). Vous pouvez seulement le désactiver.",
+                'message' => "Interdit : Cet agent a un historique d'activité ou d'audit. Vous pouvez seulement le désactiver.",
             ], 422);
         }
 
-        // Si 0 client et 0 historique -> Suppression autorisée
+        // La désactivation conserve la piste d’audit; seule une fiche sans activité peut être supprimée.
         if ($agent->user) {
             $agent->user->delete();
         }

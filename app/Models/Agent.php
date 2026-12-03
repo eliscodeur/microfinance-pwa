@@ -67,6 +67,11 @@ class Agent extends Model implements Auditable
         return $this->hasMany(SyncBatch::class);
     }
 
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(AgentActivityLog::class);
+    }
+
     public function bonuses(): HasMany
     {
         return $this->hasMany(Bonus::class);

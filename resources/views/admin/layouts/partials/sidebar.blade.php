@@ -14,6 +14,7 @@
         request()->routeIs('admin.charges.*') ||
         request()->routeIs('admin.depenses.*') ||
         request()->routeIs('admin.recettes.*');
+    $auditMenuOpen = request()->routeIs('admin.audit-logs.*');
 @endphp
 
 <style>
@@ -490,10 +491,20 @@
         @endif
 
         @can('audits.view')
-            <a href="{{ route('admin.audit-logs.index') }}"
-                class="{{ request()->routeIs('admin.audit-logs.*') ? 'active' : '' }}" title="Journal d’audit">
-                <i class="bi bi-shield-lock"></i> <span>Journal d’audit</span>
+            <a href="#auditLogsSub" data-bs-toggle="collapse" aria-expanded="{{ $auditMenuOpen ? 'true' : 'false' }}"
+                class="menu-toggle {{ $auditMenuOpen ? 'active' : '' }}" title="Journaux d’audit">
+                <i class="bi bi-shield-lock"></i> <span>Journaux d’audit</span>
             </a>
+            <div class="collapse {{ $auditMenuOpen ? 'show' : '' }} submenu" id="auditLogsSub" data-bs-parent="#sidebarNav">
+                <a href="{{ route('admin.audit-logs.index') }}"
+                    class="{{ request()->routeIs('admin.audit-logs.index', 'admin.audit-logs.export') ? 'active' : '' }}">
+                    Utilisateurs admin
+                </a>
+                <a href="{{ route('admin.audit-logs.agents.index') }}"
+                    class="{{ request()->routeIs('admin.audit-logs.agents.*') ? 'active' : '' }}">
+                    Agents de terrain
+                </a>
+            </div>
         @endcan
 
     </div>

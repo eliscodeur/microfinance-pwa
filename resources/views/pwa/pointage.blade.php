@@ -63,7 +63,7 @@
 </style>
 
 <script type="module">
-    import { db, getAgentDB } from '/js/db-manager.js';
+    import { db, getAgentDB, appendActivityEvent } from '/js/db-manager.js';
     
     function generateUUID() {
         return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
@@ -317,8 +317,9 @@
                 if (dateFin.getDay() !== 0) joursAjoutes++; // Hors dimanche
             }
         
-            await activeDB.cycles.add({
-                cycle_uid: generateUUID(),
+            const cycleUid = generateUUID();
+            const cycle = {
+                cycle_uid: cycleUid,
                 carnet_id: carnet.id,
                 client_id: carnet.client_id,
                 agent_id: Number(agentId),
@@ -327,6 +328,19 @@
                 date_debut: dateDebut.toISOString(),
                 date_fin_prevue: dateFin.toISOString(), 
                 synced: 0
+            };
+            await activeDB.transaction('rw', activeDB.cycles, activeDB.activity_events, async () => {
+                await activeDB.cycles.add(cycle);
+                await appendActivityEvent(activeDB, {
+                    event: 'agent_cycle_opened',
+                    entity_type: 'cycle',
+                    entity_uid: cycleUid,
+                    payload: {
+                        carnet_id: carnet.id,
+                        client_id: carnet.client_id,
+                        montant_journalier: miseValidee
+                    }
+                });
             });
 
             Swal.fire({
@@ -391,7 +405,7 @@
         const cycle = await activeDB.cycles.get(Number(id));
         const cycle_uid = cycle.cycle_uid;
 
-        await activeDB.collectes.add({
+        const collecte = {
             collecte_uid: generateUUID(),
             cycle_id: cycle.id,
             cycle_uid: cycle_uid,
@@ -401,11 +415,39 @@
             montant: parseInt(nb * mise),
             date_saisie: new Date().toISOString(),
             synced: 0
+        };
+        await activeDB.transaction('rw', activeDB.collectes, activeDB.activity_events, async () => {
+            await activeDB.collectes.add(collecte);
+            await appendActivityEvent(activeDB, {
+                event: 'agent_collecte_recorded',
+                entity_type: 'collecte',
+                entity_uid: collecte.collecte_uid,
+                payload: {
+                    cycle_uid,
+                    client_id: cycle.client_id,
+                    montant: collecte.montant,
+                    pointage: collecte.pointage,
+                    date_saisie: collecte.date_saisie
+                }
+            });
         });
 
         const s = await getStats(cycle.cycle_uid ?? cycle.id);
         if (s.fait >= 31) {
-            await activeDB.cycles.update(cycle.id, { statut: 'termine', date_cloture_reelle: new Date().toISOString(), synced: 0 });
+            const closedAt = new Date().toISOString();
+            await activeDB.transaction('rw', activeDB.cycles, activeDB.activity_events, async () => {
+                await activeDB.cycles.update(cycle.id, {
+                    statut: 'termine',
+                    date_cloture_reelle: closedAt,
+                    synced: 0
+                });
+                await appendActivityEvent(activeDB, {
+                    event: 'agent_cycle_closed',
+                    entity_type: 'cycle',
+                    entity_uid: cycle_uid,
+                    payload: { reason: 'collection_target_reached', closed_at: closedAt }
+                });
+            });
             window.showBilan(cycle.id);
         } else {
             Swal.fire({
@@ -432,10 +474,20 @@
 
         if (result.isConfirmed) {
             const activeDB = getAgentDB();
-            await activeDB.cycles.update(Number(id), { 
-                statut: 'termine', 
-                completed_at: new Date().toISOString(), 
-                synced: 0 
+            const cycle = await activeDB.cycles.get(Number(id));
+            const completedAt = new Date().toISOString();
+            await activeDB.transaction('rw', activeDB.cycles, activeDB.activity_events, async () => {
+                await activeDB.cycles.update(Number(id), {
+                    statut: 'termine',
+                    completed_at: completedAt,
+                    synced: 0
+                });
+                await appendActivityEvent(activeDB, {
+                    event: 'agent_cycle_closed',
+                    entity_type: 'cycle',
+                    entity_uid: cycle.cycle_uid,
+                    payload: { reason: 'manual_closure', closed_at: completedAt }
+                });
             });
             window.showBilan(id);
         }
@@ -472,7 +524,8 @@
 
     async function getStats(uid) {
         const activeDB = getAgentDB();
-        const colls = await activeDB.collectes.where('cycle_uid').equals(String(uid)).toArray();
+        const colls = (await activeDB.collectes.where('cycle_uid').equals(String(uid)).toArray())
+            .filter(collecte => !collecte.cancelled_at);
         const fait = colls.reduce((a, b) => a + b.pointage, 0);
         return { fait, restant: 31 - fait, pct: (fait / 31) * 100 };
     }
@@ -480,7 +533,7 @@
     function calculerSolde(cycles, colls) {
         return cycles.filter(c => c.statut === 'termine' && !c.retire_at).reduce((acc, c) => {
             const uid = c.cycle_uid;
-            const collectesDuCycle = colls.filter(o => o.cycle_uid === uid);
+            const collectesDuCycle = colls.filter(o => o.cycle_uid === uid && !o.cancelled_at);
             const sommeCollectes = collectesDuCycle.reduce((s, o) => s + o.montant, 0);
             const commission = collectesDuCycle.length > 0 ? c.montant_journalier : 0;
             return acc + (sommeCollectes - commission);

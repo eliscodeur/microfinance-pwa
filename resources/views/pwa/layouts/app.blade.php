@@ -153,7 +153,12 @@
             styleBlock.remove();
             const matricule = localStorage.getItem('current_agent_matricule');
             const auth = "auth_v1_" + matricule;
-            const authAgent = JSON.parse(localStorage.getItem(auth));
+            const authAgent = JSON.parse(localStorage.getItem(auth) || 'null');
+            if (!authAgent) {
+                document.documentElement.style.display = 'none';
+                window.location.replace("/agent/login");
+                return;
+            }
 
             const nom = (authAgent.nom || '').toUpperCase();
             const nameEl = document.getElementById('agent');
@@ -186,16 +191,12 @@
             }
 
             // Redirection si synchro interrompue
-            const pendingSync = localStorage.getItem('pending_sync_job');
+            const pendingSync = localStorage.getItem(`pending_sync_job_${matricule}`) ||
+                localStorage.getItem('pending_sync_job');
             if (pendingSync && window.location.pathname !== "{{ route('pwa.sync', [], false) }}") {
                 window.location.replace("{{ route('pwa.sync') }}?resume=1");
             }
         })();
-
-        window.addEventListener('online', async () => {
-            await verifierStatutAgentForce();
-        });
-
 
         function deconnexion() {
             // Fermeture automatique du menu latéral avant d'afficher l'alerte
@@ -213,23 +214,25 @@
                 confirmButtonText: 'Oui, me déconnecter',
                 cancelButtonText: 'Annuler',
                 reverseButtons: true
-            }).then((result) => {
+            }).then(async (result) => {
                 if (result.isConfirmed) {
-                    // Nettoyage de la session locale
+                    const matricule = localStorage.getItem('current_agent_matricule');
+                    try {
+                        if (window.recordPwaActivity) {
+                            await window.recordPwaActivity({
+                                event: 'agent_session_closed',
+                                payload: { reason: 'manual_logout' }
+                            }, matricule);
+                        }
+                    } catch (error) {
+                        console.error('Échec de journalisation de la déconnexion locale.', error);
+                    }
                     localStorage.setItem('session_active', 'false');
-                    localStorage.removeItem('current_agent_matricule');
                     sessionStorage.clear();
-
-                    // Redirection immédiate
                     window.location.replace("/agent/login");
                 }
             });
         }
-
-        // Écouteur pour détecter le retour de la connexion
-        window.addEventListener('online', async () => {
-            await verifierStatutAgentForce();
-        });
 
         // Fonction de vérification stricte
         async function verifierStatutAgentForce() {
@@ -246,58 +249,30 @@
                     }
                 });
 
-                // Si le middleware renvoie 403 (Forbidden) ou si le statut est false
-                if (response.status === 403 || response.status === 401) {
-                    await autoDestructionLocale("Votre compte a été désactivé par l'administrateur.");
-                    const matricule = localStorage.getItem("current_agent_matricule");
-                    const auth = "auth_v1_" + matricule;
-                    localStorage.removeItem(auth);
-                    localStorage.removeItem("current_agent_matricule");
-                    localStorage.removeItem("session_active");
-                    return;
-                }
-
+                if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
                 const data = await response.json();
 
                 if (data.actif === false) {
-                    await autoDestructionLocale("Accès révoqué.");
-                    const matricule = localStorage.getItem("current_agent_matricule");
-                    const auth = "auth_v1_" + matricule;
-                    localStorage.removeItem(auth);
-                    localStorage.removeItem("current_agent_matricule");
-                    localStorage.removeItem("session_active");
+                    const currentMatricule = localStorage.getItem("current_agent_matricule");
+                    localStorage.setItem(`pwa_account_revoked_${currentMatricule}`, 'true');
+                    localStorage.setItem("session_active", "false");
+                    if (window.recordPwaActivity) {
+                        await window.recordPwaActivity({
+                            event: 'agent_session_denied',
+                            payload: { reason: 'account_deactivated' }
+                        }, currentMatricule);
+                    }
+                    await Swal.fire({
+                        title: 'Accès suspendu',
+                        text: 'Votre compte a été désactivé. Les collectes en attente restent conservées sur cet appareil.',
+                        icon: 'error',
+                        confirmButtonText: 'Continuer'
+                    });
+                    window.location.replace('/agent/login');
                 }
-
             } catch (error) {
                 console.error("Impossible de vérifier le statut (serveur injoignable)");
-                // On ne supprime rien ici car c'est peut-être juste un timeout serveur
             }
-        }
-
-        // Procédure de nettoyage complet
-        async function autoDestructionLocale(message) {
-            // 1. Alerte l'utilisateur
-            await Swal.fire({
-                title: 'Sécurité : Accès Refusé',
-                text: message,
-                icon: 'error',
-                confirmButtonText: 'Quitter',
-                allowOutsideClick: false
-            });
-
-            try {
-                const activeDB = getAgentDB(); // Ta fonction qui récupère l'instance Dexie
-                if (activeDB) {
-                    await activeDB.delete();
-                    console.log("Base de données locale supprimée.");
-                }
-            } catch (e) {
-                console.error("Erreur suppression DB:", e);
-            }
-
-
-            // 4. Redirection forcée
-            window.location.href = '/agent/login';
         }
         // --- SÉCURITÉ (Production uniquement) ---
         // @if (config('app.env') === 'production')
@@ -362,46 +337,75 @@
                 overlay.style.display = 'block';
             }
         }
-        const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes en millisecondes
+        const SESSION_TIMEOUT = 5 * 60 * 1000;
+        let sessionLockInProgress = false;
 
-        function checkSession() {
+        async function checkSession() {
+            if (localStorage.getItem('session_active') !== 'true' || sessionLockInProgress) return;
             const lastActivity = localStorage.getItem('lastActivity');
-            const now = new Date().getTime();
+            const now = Date.now();
 
-            if (lastActivity && (now - lastActivity > SESSION_TIMEOUT)) {
-                Swal.fire({
-                    title: 'Session expirée',
-                    text: "Pour votre sécurité, veuillez vous reconnecter.",
-                    icon: 'warning',
-                    confirmButtonText: 'Se reconnecter',
-                    allowOutsideClick: false,
-                    allowEscapeKey: false,
-                    width: '90%',
-                    customClass: {
-                        confirmButton: 'btn btn-primary'
+            if (lastActivity && now - Number(lastActivity) > SESSION_TIMEOUT) {
+                sessionLockInProgress = true;
+                localStorage.setItem('session_active', 'false');
+                try {
+                    if (window.recordPwaActivity) {
+                        await window.recordPwaActivity({
+                            event: 'agent_session_locked',
+                            payload: { reason: 'inactivity' }
+                        });
                     }
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        // Nettoyage complet avant redirection
-                        localStorage.setItem('session_active', 'false');
-                        localStorage.removeItem('current_agent_matricule');
-                        sessionStorage.clear();
-                        window.location.replace("/agent/login");
-                    }
-                });
-            } else {
-                localStorage.setItem('lastActivity', now);
+                } catch (error) {
+                    console.error('Échec de journalisation du verrouillage local.', error);
+                }
+                window.location.replace("/agent/login");
             }
         }
 
         // Vérifier à chaque clic sur l'application
         document.addEventListener('click', () => {
-            localStorage.setItem('lastActivity', new Date().getTime());
+            if (localStorage.getItem('session_active') === 'true') {
+                localStorage.setItem('lastActivity', String(Date.now()));
+            }
         });
+        document.addEventListener('keydown', () => {
+            if (localStorage.getItem('session_active') === 'true') {
+                localStorage.setItem('lastActivity', String(Date.now()));
+            }
+        });
+        document.addEventListener('touchstart', () => {
+            if (localStorage.getItem('session_active') === 'true') {
+                localStorage.setItem('lastActivity', String(Date.now()));
+            }
+        }, { passive: true });
 
-        // Vérifier au chargement de la page
-        // checkSession();
+        checkSession();
+        window.addEventListener('focus', checkSession);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) checkSession();
+        });
+        setInterval(checkSession, 30000);
 
+    </script>
+    <script type="module">
+        import { recordAgentActivity } from '/js/db-manager.js';
+
+        window.recordPwaActivity = recordAgentActivity;
+        window.addEventListener('offline', () => {
+            recordAgentActivity({
+                event: 'agent_connectivity_changed',
+                connectivity: 'offline',
+                payload: { state: 'offline' }
+            }).catch(error => console.error('Échec de journalisation du mode hors ligne.', error));
+        });
+        window.addEventListener('online', () => {
+            recordAgentActivity({
+                event: 'agent_connectivity_changed',
+                connectivity: 'online',
+                payload: { state: 'online' }
+            }).catch(error => console.error('Échec de journalisation du retour en ligne.', error));
+            verifierStatutAgentForce();
+        });
     </script>
 </body>
 

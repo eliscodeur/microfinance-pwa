@@ -10,7 +10,6 @@ use App\Models\Cycle;
 use App\Models\Paiement;
 use App\Models\SyncBatch;
 use App\Models\SyncHistory;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +50,9 @@ class PwaController extends Controller
 
             if (! $agent) {
                 return response()->json(['error' => 'Profil agent non trouvé'], 404);
+            }
+            if (! $agent->actif) {
+                return response()->json(['error' => 'Compte agent désactivé'], 403);
             }
 
             // 1. VERIFICATION ADMIN
@@ -199,6 +201,8 @@ class PwaController extends Controller
                     'pin_hash'  => $agent->pin_hash, // CRITIQUE pour le mode offline
                     'photo'     => $agent->image ? (filter_var($agent->image, FILTER_VALIDATE_URL) ? $agent->image : asset('storage/' . $agent->image)) : null,
                 ],
+                'server_time'          => now()->toIso8601String(),
+                'offline_access_until' => now()->addDays(7)->toIso8601String(),
                 'clients'              => $clients,
                 'carnets'              => $carnets,
                 'cycles'               => $cycles->makeHidden(['collectes', 'retraits']),
@@ -229,22 +233,18 @@ class PwaController extends Controller
     public function updatePinHash(Request $request)
     {
         $request->validate([
-            'matricule' => 'required|string',
-            'pin_hash'  => 'required|string',
+            'matricule' => 'required|string|max:64',
+            'pin_hash'  => ['required', 'string', 'regex:/^[a-f0-9]{64}$/i'],
         ]);
 
-        // On cherche l'utilisateur via son matricule (champ username)
-        $user = User::where('username', $request->matricule)->first();
-
-        if ($user && $user->agent) {
-            $user->agent->update([
-                'pin_hash' => $request->pin_hash,
-            ]);
-
-            return response()->json(['success' => true]);
+        $agent = $request->user()?->agent;
+        if (! $agent || ! hash_equals((string) $agent->code_agent, (string) $request->matricule)) {
+            return response()->json(['success' => false, 'message' => 'Accès refusé.'], 403);
         }
 
-        return response()->json(['success' => false], 404);
+        $agent->update(['pin_hash' => $request->pin_hash]);
+
+        return response()->json(['success' => true]);
     }
     public function lockSync(Request $request)
     {
@@ -312,46 +312,27 @@ class PwaController extends Controller
 
     public function checkAgentStatus(string $matricule)
     {
-        try {
-            // On cherche l'agent par son matricule
-            $agent = Agent::where('code_agent', $matricule)->first();
-
-            if (! $agent) {
-                return response()->json([
-                    'actif'   => false,
-                    'message' => 'Agent introuvable.',
-                ], 404);
-            }
-
-            // On retourne l'état de la colonne 'is_active' ou 'status'
-            // Adapte 'statut' selon le nom de ta colonne en base de données
-            return response()->json([
-                'actif' => (bool) $agent->actif,
-                'nom'   => $agent->nom,
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json(['error' => 'Erreur serveur'], 500);
+        $agent = request()->user()?->agent;
+        if (! $agent || ! hash_equals((string) $agent->code_agent, $matricule)) {
+            return response()->json(['actif' => false, 'message' => 'Accès refusé.'], 403);
         }
+
+        return response()->json([
+            'actif' => (bool) $agent->actif,
+            'nom'   => $agent->nom,
+        ]);
     }
 
     public function checkSyncPermission(Request $request)
     {
-        // 1. Récupération du matricule depuis la query string (?matricule=...)
+        $agent = $request->user()?->agent;
         $matricule = $request->query('matricule');
-        // 2. Recherche de l'agent par son matricule unique
-        $agent = $matricule ? Agent::where('code_agent', $matricule)->first() : null;
 
-        // 3. Retour de la réponse au format JSON attendu par la PWA
-        return response()->json([
-            'can_sync' => $agent && (bool) $agent->can_sync,
-            'debug'    => [
-                'matricule_recu' => $matricule ?? 'non_fourni',
-                'agent_id'       => $agent ? $agent->id : null,
-                'value_in_db'    => $agent ? $agent->can_sync : null,
-            ],
-            'time'     => now()->timestamp,
-        ]);
+        if (! $agent || ! hash_equals((string) $agent->code_agent, (string) $matricule)) {
+            return response()->json(['can_sync' => false, 'message' => 'Accès refusé.'], 403);
+        }
+
+        return response()->json(['can_sync' => (bool) $agent->can_sync]);
     }
 
     /**

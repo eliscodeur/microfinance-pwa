@@ -16,10 +16,20 @@ class AgentActivityIngestService
         'agent_session_opened',
         'agent_session_denied',
         'agent_session_closed',
+        'agent_session_locked',
+        'agent_local_unlock_failed',
+        'agent_offline_session_expired',
         'agent_pin_changed',
         'agent_collecte_recorded',
+        'agent_collecte_updated',
+        'agent_collecte_cancelled',
+        'agent_cycle_opened',
         'agent_cycle_closed',
         'agent_sync_submitted',
+        'agent_sync_started',
+        'agent_sync_completed',
+        'agent_sync_failed',
+        'agent_connectivity_changed',
     ];
 
     public function __construct(private AuditValueSanitizer $sanitizer)
@@ -56,7 +66,12 @@ class AgentActivityIngestService
             return null;
         }
 
-        if (AgentActivityLog::query()->where('event_uuid', $uuid)->exists()) {
+        $existing = AgentActivityLog::query()->where('event_uuid', $uuid)->first();
+        if ($existing) {
+            if ((int) $existing->agent_id !== (int) $agent->id) {
+                abort(409, 'L’identifiant de cet événement est déjà utilisé.');
+            }
+
             return $uuid;
         }
 
@@ -69,6 +84,7 @@ class AgentActivityIngestService
 
         $user = $agent->user;
         $deviceId = isset($event['device_id']) ? mb_substr((string) $event['device_id'], 0, 64) : null;
+        $sequence = isset($event['sequence']) ? (int) $event['sequence'] : null;
         $entityType = isset($event['entity_type']) ? mb_substr((string) $event['entity_type'], 0, 64) : null;
         $entityUid = isset($event['entity_uid']) ? mb_substr((string) $event['entity_uid'], 0, 191) : null;
 
@@ -81,6 +97,7 @@ class AgentActivityIngestService
             $entityType,
             $entityUid,
             $deviceId,
+            $sequence,
             $syncUuid,
             $payload,
             $occurredAt,
@@ -96,6 +113,7 @@ class AgentActivityIngestService
                 'entity_type'  => $entityType,
                 'entity_uid'   => $entityUid,
                 'device_id'    => $deviceId,
+                'sequence'     => $sequence,
                 'sync_uuid'    => $syncUuid,
                 'payload'      => $payload,
                 'occurred_at'  => $occurredAt,
@@ -119,6 +137,7 @@ class AgentActivityIngestService
                     'occurred_at'     => $occurredAt->toIso8601String(),
                     'received_at'     => $receivedAt->toIso8601String(),
                     'device_id'       => $deviceId,
+                    'sequence'        => $sequence,
                     'entity_type'     => $entityType,
                     'entity_uid'      => $entityUid,
                     'sync_uuid'       => $syncUuid,
@@ -136,7 +155,7 @@ class AgentActivityIngestService
                     'field',
                     $connectivity,
                 ])),
-                'created_at'     => $occurredAt,
+                'created_at'     => $receivedAt,
                 'updated_at'     => $receivedAt,
             ]);
         });

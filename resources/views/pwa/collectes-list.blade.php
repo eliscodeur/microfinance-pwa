@@ -120,11 +120,26 @@
     <script type="module">
         import {
             db,
-            getAgentDB
+            getAgentDB,
+            appendActivityEvent
         } from '/js/db-manager.js';
 
         // --- 1. ÉTAT GLOBAL ---
         let filtreActuel = 'tous';
+
+        async function cyclePourCollecte(database, collecte) {
+            const byUid = collecte.cycle_uid
+                ? await database.cycles.where('cycle_uid').equals(String(collecte.cycle_uid)).first()
+                : null;
+            return byUid || await database.cycles.get(Number(collecte.cycle_id));
+        }
+
+        async function collectesDuCycle(database, collecte) {
+            const all = await database.collectes.toArray();
+            return all.filter(item =>
+                String(item.cycle_uid || item.cycle_id) === String(collecte.cycle_uid || collecte.cycle_id)
+            );
+        }
 
         // --- 2. EXPOSITION SYSTÉMATIQUE ---
         window.initialiserRecherche = initialiserRecherche;
@@ -180,7 +195,8 @@
                 </div>
             `;
             try {
-                const toutesLesCols = await activeDB.collectes.toArray();
+                const toutesLesCols = (await activeDB.collectes.toArray())
+                    .filter(col => !col.cancelled_at);
                 const allClients = await activeDB.clients.toArray();
                 const allCycles = await activeDB.cycles.toArray();
                 const allCarnets = await activeDB.carnets.toArray();
@@ -283,29 +299,58 @@
         // SUPPRESSION
         async function confirmerSuppression(id) {
             const result = await Swal.fire({
-                title: 'Supprimer cette collecte ?',
-                text: "Cette action est irréversible en local.",
+                title: 'Annuler cette collecte ?',
+                input: 'textarea',
+                inputLabel: 'Motif de l’annulation',
+                inputPlaceholder: 'Expliquez brièvement la raison',
+                inputAttributes: { maxlength: 500 },
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
                 cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Oui, supprimer',
-                cancelButtonText: 'Annuler',
-                reverseButtons: true
+                confirmButtonText: 'Oui, annuler',
+                cancelButtonText: 'Retour',
+                reverseButtons: true,
+                preConfirm: (reason) => {
+                    if (!reason || !reason.trim()) {
+                        Swal.showValidationMessage('Le motif est obligatoire.');
+                        return false;
+                    }
+                    return reason.trim();
+                }
             });
 
-            if (result.isConfirmed) {
+            if (result.isConfirmed && result.value) {
                 const activeDB = getAgentDB();
                 const col = await activeDB.collectes.get(id);
-                const cycle = await activeDB.cycles.get(col.cycle_id);
-                const cycleId = cycle.id;
-                // return;
-                await activeDB.cycles.update(cycleId, {
-                    statut: "en_cours"
+                const cycle = await cyclePourCollecte(activeDB, col);
+                if (!cycle) throw new Error('Cycle associé introuvable.');
+                const remaining = (await collectesDuCycle(activeDB, col))
+                    .filter(item => item.id !== id && !item.cancelled_at);
+                const statut = remaining.reduce((sum, item) => sum + Number(item.pointage || 0), 0) >= 31
+                    ? 'termine'
+                    : 'en_cours';
+                await activeDB.transaction('rw', activeDB.collectes, activeDB.cycles, activeDB.activity_events, async () => {
+                    await activeDB.collectes.update(id, {
+                        cancelled_at: new Date().toISOString(),
+                        cancellation_reason: result.value,
+                        synced: 0
+                    });
+                    await activeDB.cycles.update(cycle.id, { statut, synced: 0 });
+                    await appendActivityEvent(activeDB, {
+                        event: 'agent_collecte_cancelled',
+                        entity_type: 'collecte',
+                        entity_uid: col.collecte_uid,
+                        payload: {
+                            cycle_uid: col.cycle_uid,
+                            client_id: col.client_id,
+                            before: { montant: col.montant, pointage: col.pointage },
+                            reason: result.value
+                        }
+                    });
                 });
-                await activeDB.collectes.delete(id);
                 Swal.fire({
-                    title: 'Supprimé !',
+                    title: 'Collecte annulée',
                     icon: 'success',
                     timer: 1000,
                     showConfirmButton: false
@@ -318,11 +363,12 @@
         async function ouvrirModifCollecte(id) {
             const activeDB = getAgentDB();
             const col = await activeDB.collectes.get(id);
-            const cycle = await activeDB.cycles.get(col.cycle_id);
+            const cycle = await cyclePourCollecte(activeDB, col);
+            if (!cycle) throw new Error('Cycle associé introuvable.');
 
-            const toutesLesColsDuCycle = await activeDB.collectes.where('cycle_id').equals(col.cycle_id).toArray();
+            const toutesLesColsDuCycle = await collectesDuCycle(activeDB, col);
             const joursDejaPointes = toutesLesColsDuCycle
-                .filter(c => c.id !== id)
+                .filter(c => c.id !== id && !c.cancelled_at)
                 .reduce((sum, c) => sum + (parseInt(c.pointage) || 0), 0);
 
             const maxAutorise = 31 - joursDejaPointes;
@@ -342,18 +388,28 @@
                     </div>
                     <h3 class="text-primary fw-bold"><span id="swal-total">${(ptsTemp * cycle.montant_journalier).toLocaleString()}</span> FCFA</h3>
                 </div>
+                <label class="form-label small fw-bold text-muted" for="swal-reason">Motif de la correction</label>
+                <textarea id="swal-reason" class="form-control" maxlength="500" placeholder="Expliquez brièvement la correction"></textarea>
             `,
                 showCancelButton: true,
                 confirmButtonText: 'Enregistrer',
                 cancelButtonText: 'Annuler',
                 confirmButtonColor: '#3085d6',
                 preConfirm: () => {
-                    return parseInt(document.getElementById('swal-nb').innerText);
+                    const reason = document.getElementById('swal-reason').value.trim();
+                    if (!reason) {
+                        Swal.showValidationMessage('Le motif de correction est obligatoire.');
+                        return false;
+                    }
+                    return {
+                        pointage: parseInt(document.getElementById('swal-nb').innerText),
+                        reason
+                    };
                 }
             });
 
             if (formValues) {
-                await enregistrerModif(id, formValues, cycle.montant_journalier, col.cycle_id);
+                await enregistrerModif(id, formValues.pointage, cycle, formValues.reason);
             }
         }
 
@@ -363,21 +419,39 @@
             document.getElementById('swal-total').innerText = (nb * mise).toLocaleString();
         };
 
-        async function enregistrerModif(id, pts, mise, cycleId) {
+        async function enregistrerModif(id, pts, cycle, reason) {
             const activeDB = getAgentDB();
 
-            const toutesCols = await activeDB.collectes.where('cycle_id').equals(cycleId).toArray();
-            const cumulJours = toutesCols.filter(c => c.id !== id).reduce((s, c) => s + c.pointage, 0) + pts;
+            const toutesCols = await collectesDuCycle(activeDB, {
+                cycle_uid: cycle.cycle_uid,
+                cycle_id: cycle.id
+            });
+            const col = toutesCols.find(item => item.id === id);
+            if (!col) throw new Error('Collecte introuvable.');
+            const cumulJours = toutesCols.filter(c => c.id !== id && !c.cancelled_at)
+                .reduce((s, c) => s + Number(c.pointage || 0), 0) + pts;
             const nouveauStatut = (cumulJours >= 31) ? 'termine' : 'en_cours';
 
-            await activeDB.collectes.update(id, {
-                pointage: pts,
-                montant: pts * mise,
-                synced: 0
-            });
-
-            await activeDB.cycles.update(cycleId, {
-                statut: nouveauStatut
+            await activeDB.transaction('rw', activeDB.collectes, activeDB.cycles, activeDB.activity_events, async () => {
+                await activeDB.collectes.update(id, {
+                    pointage: pts,
+                    montant: pts * cycle.montant_journalier,
+                    synced: 0
+                });
+                await activeDB.cycles.update(cycle.id, {
+                    statut: nouveauStatut,
+                    synced: 0
+                });
+                await appendActivityEvent(activeDB, {
+                    event: 'agent_collecte_updated',
+                    entity_type: 'collecte',
+                    entity_uid: col.collecte_uid,
+                    payload: {
+                        before: { montant: col.montant, pointage: col.pointage },
+                        after: { montant: pts * cycle.montant_journalier, pointage: pts },
+                        reason
+                    }
+                });
             });
 
             Swal.fire({

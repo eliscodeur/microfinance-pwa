@@ -8,17 +8,16 @@ let currentInstanceMatricule = null;
 /**
  * Récupère l'instance Dexie de l'agent actuellement connecté.
  */
-export function getAgentDB() {
-    const matricule = localStorage.getItem("current_agent_matricule");
+export function getAgentDB(matriculeOverride = null) {
+    const matricule =
+        matriculeOverride || localStorage.getItem("current_agent_matricule");
 
     if (!matricule) {
-        dbInstance = null; // Sécurité : si pas de matricule, on vide l'instance
+        dbInstance = null;
         return null;
     }
 
-    // C'EST ICI QUE ÇA SE JOUE :
     if (dbInstance !== null && currentInstanceMatricule !== matricule) {
-        // console.log("BASCULE DE BASE DETECTÉE !");
         dbInstance.close(); // On ferme la connexion physique à la base A
         dbInstance = null; // On efface l'objet de la mémoire
         currentInstanceMatricule = null;
@@ -43,15 +42,17 @@ export function getAgentDB() {
     db.version(5).stores({
         activity_events: "&uuid, matricule, occurred_at, synced, event",
     });
+    db.version(6).stores({
+        activity_events:
+            "&uuid, matricule, occurred_at, synced, event, device_id, sequence, entity_type, entity_uid",
+    });
 
     dbInstance = db;
     currentInstanceMatricule = matricule;
     return db;
 }
 
-/**
- * OBJET DYNAMIQUE 'db' (Une seule déclaration ici)
- */
+
 export const db = {
     get clients() {
         return getAgentDB()?.clients;
@@ -71,13 +72,71 @@ export const db = {
     get sync_batches() {
         return getAgentDB()?.sync_batches;
     },
-    // get activity_events() {
-    //     return getAgentDB()?.activity_events;
-    // },
+    get activity_events() {
+        return getAgentDB()?.activity_events;
+    },
     open: () => getAgentDB()?.open(),
     isOpen: () => getAgentDB()?.isOpen() ?? false,
     table: (name) => getAgentDB()?.table(name),
 };
+
+function createUuid() {
+    if (typeof crypto !== "undefined" && crypto.randomUUID) {
+        return crypto.randomUUID();
+    }
+
+    return ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, (c) =>
+        (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16),
+    );
+}
+
+export async function appendActivityEvent(database, event) {
+    const matricule =
+        event.matricule || localStorage.getItem("current_agent_matricule");
+    if (!database || !matricule) {
+        throw new Error("Impossible d’enregistrer l’audit sans agent identifié.");
+    }
+
+    const lastEvent = await database.activity_events.orderBy("sequence").last();
+    const deviceKey = "pwa_device_id";
+    let deviceId = localStorage.getItem(deviceKey);
+    if (!deviceId) {
+        deviceId = createUuid();
+        localStorage.setItem(deviceKey, deviceId);
+    }
+
+    const record = {
+        ...event,
+        uuid: createUuid(),
+        matricule,
+        device_id: deviceId,
+        sequence: (lastEvent?.sequence || 0) + 1,
+        occurred_at: new Date().toISOString(),
+        connectivity:
+            event.connectivity || (navigator.onLine ? "online" : "offline"),
+        synced: 0,
+    };
+
+    await database.activity_events.add(record);
+    return record;
+}
+
+export async function recordAgentActivity(event, matricule = null) {
+    const database = getAgentDB(matricule);
+    if (!database) {
+        throw new Error("Base locale indisponible pour le journal d’audit.");
+    }
+    if (!database.isOpen()) await database.open();
+
+    let record;
+    await database.transaction("rw", database.activity_events, async () => {
+        record = await appendActivityEvent(database, {
+            ...event,
+            matricule: matricule || localStorage.getItem("current_agent_matricule"),
+        });
+    });
+    return record;
+}
 
 /**
  * Remplit la base de données avec les données du serveur

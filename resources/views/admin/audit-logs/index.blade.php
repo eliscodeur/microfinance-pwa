@@ -17,9 +17,9 @@
             <div>
                 <div class="d-flex align-items-center gap-2 mb-1">
                     <span class="rounded-circle bg-primary-subtle text-primary p-2"><i class="bi bi-shield-lock fs-5"></i></span>
-                    <h1 class="h3 mb-0 fw-bold text-dark">Journal d’audit</h1>
+                    <h1 class="h3 mb-0 fw-bold text-dark">Journal des utilisateurs admin</h1>
                 </div>
-                <p class="text-muted mb-0">Traçabilité des opérations et changements effectués dans l’application.</p>
+                <p class="text-muted mb-0">Traçabilité des opérations réalisées dans l’administration et des événements système.</p>
             </div>
             @can('audits.export')
                 <a class="btn btn-outline-primary px-3"
@@ -28,6 +28,8 @@
                 </a>
             @endcan
         </div>
+
+        @include('admin.audit-logs._navigation')
 
         <div class="alert alert-light border d-flex gap-3 align-items-start mb-4" role="note">
             <i class="bi bi-info-circle text-primary fs-5"></i>

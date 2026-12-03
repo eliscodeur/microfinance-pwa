@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AgentController;
+use App\Http\Controllers\Admin\AgentAuditLogController;
 use App\Http\Controllers\Admin\AgentPerformanceController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BonusController;
@@ -75,6 +76,12 @@ Route::middleware(['auth', 'role:Admin', 'no-cache'])->prefix('admin')->name('ad
         ->middleware('can:audits.view');
     Route::get('/audit-logs/export', [AuditLogController::class, 'export'])
         ->name('audit-logs.export')
+        ->middleware('can:audits.export');
+    Route::get('/audit-logs/agents', [AgentAuditLogController::class, 'index'])
+        ->name('audit-logs.agents.index')
+        ->middleware('can:audits.view');
+    Route::get('/audit-logs/agents/export', [AgentAuditLogController::class, 'export'])
+        ->name('audit-logs.agents.export')
         ->middleware('can:audits.export');
 
     // ==========================================
@@ -360,7 +367,6 @@ Route::get('/api/sync-batches/partial', function (Request $request) {
 
 // 1. ROUTE PUBLIQUE : Indispensable pour que le shell se charge hors-connexion
 Route::get('/pwa/pointage-shell', [PwaController::class, 'pointageShell'])->name('pwa.shell');
-Route::post('/pwa/update-pin-hash-setup', [PwaController::class, 'updatePinHash'])->name('pwa.pin.update');
 // 2. GROUPE PROTEGE
 Route::middleware(['auth', 'role:Agent'])->prefix('pwa')->name('pwa.')->group(function () {
     Route::get('/dashboard', [PwaController::class, 'index'])->name('index');
@@ -370,6 +376,20 @@ Route::middleware(['auth', 'role:Agent'])->prefix('pwa')->name('pwa.')->group(fu
     Route::get('/collectes-liste', [PwaController::class, 'collectesList'])->name('collectes-list');
     Route::get('/get-initial-data', [PwaController::class, 'getInitialData'])->name('initial-data');
     Route::get('/sync', [PwaController::class, 'showSyncPage'])->name('sync');
+    Route::post('/update-pin-hash-setup', [PwaController::class, 'updatePinHash'])->name('pin.update');
+    Route::post('/activity-events', [AgentActivityController::class, 'store'])
+        ->name('activity-events')
+        ->middleware('throttle:sync');
+    Route::post('/lock-sync', [PwaController::class, 'lockSync'])->name('lock-sync');
+    Route::post('/sync-data-post', [SyncController::class, 'store'])
+        ->name('sync-data-post')
+        ->middleware('throttle:sync');
+    Route::get('/sync-batches/{syncUuid}/status', [SyncController::class, 'batchStatus'])
+        ->name('sync-batches.status')
+        ->middleware('throttle:sync');
+    Route::post('/sync-batches/{syncUuid}/cancel', [SyncController::class, 'cancelBatch'])
+        ->name('sync-batches.cancel')
+        ->middleware('throttle:sync');
     Route::get('/check-sync-permission', [PwaController::class, 'checkPermission'])->name('check-sync-permission');
     Route::get('/gains', function () {
         return view('pwa/gains');
@@ -382,13 +402,6 @@ Route::middleware(['auth', 'role:Agent'])->prefix('pwa')->name('pwa.')->group(fu
     Route::get('/security-pin', [PwaController::class, 'showSecurityPin'])->name('pin');
     Route::get('/check-status/{matricule}', [PwaController::class, 'checkAgentStatus']);
 
-});
-Route::middleware('throttle:sync')->prefix('pwa')->name('pwa.')->group(function () {
-    Route::post('/lock-sync', [PwaController::class, 'lockSync'])->name('lock-sync');
-    Route::post('/sync-data-post', [SyncController::class, 'store'])->name('sync-data-post');
-    Route::post('/activity-events', [AgentActivityController::class, 'store'])->name('activity-events');
-    Route::get('/sync-batches/{syncUuid}/status', [SyncController::class, 'batchStatus'])->name('sync-batches.status');
-    Route::post('/sync-batches/{syncUuid}/cancel', [SyncController::class, 'cancelBatch'])->name('sync-batches.cancel');
 });
 
 // Route::middleware('throttle:sync')->group(function () {

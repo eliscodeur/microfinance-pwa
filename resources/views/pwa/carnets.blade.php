@@ -188,7 +188,9 @@
                     db.clients.get(Number(clientId)),
                     db.carnets.where('client_id').equals(Number(clientId)).toArray(),
                     db.cycles.toArray(),
-                    db.collectes.toArray()
+                    db.collectes.toArray().then(collectes =>
+                        collectes.filter(collecte => !collecte.cancelled_at)
+                    )
                 ]);
 
                 const container = document.getElementById('collecte-content');

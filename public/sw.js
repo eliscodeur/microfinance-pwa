@@ -1,4 +1,4 @@
-const CACHE_NAME = "tontine-cache-v19";
+const CACHE_NAME = "tontine-cache-v21";
 self.skipWaiting();
 
 // 1. Uniquement le strict minimum public au démarrage
@@ -50,7 +50,23 @@ async function safeCachePut(cache, request, response) {
 self.addEventListener("install", (event) => {
     self.skipWaiting();
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(PUBLIC_ASSETS)),
+        (async () => {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.addAll(PUBLIC_ASSETS);
+
+            const oldCaches = (await caches.keys()).filter(
+                (key) => key.startsWith("tontine-cache-") && key !== CACHE_NAME,
+            );
+            for (const oldCacheName of oldCaches) {
+                const oldCache = await caches.open(oldCacheName);
+                for (const request of await oldCache.keys()) {
+                    if (!(await cache.match(request))) {
+                        const response = await oldCache.match(request);
+                        if (response) await safeCachePut(cache, request, response);
+                    }
+                }
+            }
+        })(),
     );
 });
 
@@ -112,10 +128,11 @@ self.addEventListener("fetch", (event) => {
 
     if (
         url.pathname.startsWith("/admin") ||
-        url.pathname.includes("/pwa/get-initial-data") ||
-        url.pathname.includes("/api/")
+        url.pathname.startsWith("/api/") ||
+        url.pathname.startsWith("/pwa/") && event.request.mode !== "navigate" ||
+        url.pathname === "/refresh-csrf"
     ) {
-        return; // Laisse passer le trafic directement vers Alwaysdata sans interférence
+        return;
     }
 
     // Fonction pour renvoyer une page de secours HTML
@@ -143,6 +160,18 @@ self.addEventListener("fetch", (event) => {
                 const cache = await caches.open(CACHE_NAME);
                 try {
                     const networkResponse = await fetch(event.request);
+                    const redirectedToLogin =
+                        networkResponse.redirected &&
+                        new URL(networkResponse.url).pathname === "/agent/login";
+                    if (redirectedToLogin && url.pathname.startsWith("/pwa/")) {
+                        const exactCache = await caches.match(event.request);
+                        if (exactCache) return exactCache;
+
+                        if (PRIVATE_PAGES.includes(url.pathname)) {
+                            const baseCache = await caches.match(url.pathname);
+                            if (baseCache) return baseCache;
+                        }
+                    }
                     if (
                         networkResponse &&
                         networkResponse.ok &&

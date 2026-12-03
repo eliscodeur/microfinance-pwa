@@ -19,6 +19,7 @@ use App\Models\PaymentTransaction;
 use App\Models\PersonnelLoan;
 use App\Models\SalaryAdvance;
 use App\Models\User;
+use App\Services\AgentActivityIngestService;
 use App\Support\AuditValueSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -54,7 +55,8 @@ class AuditLogController extends Controller
             return $audit;
         });
 
-        $models = Audit::query()
+        $adminAudits = $this->adminAuditQuery();
+        $models = (clone $adminAudits)
             ->select('auditable_type')
             ->distinct()
             ->orderBy('auditable_type')
@@ -68,12 +70,12 @@ class AuditLogController extends Controller
             'total'          => $total,
             'modelCount'     => $modelCount,
             'actorCount'     => $actorCount,
-            'events'         => Audit::query()->select('event')->distinct()->orderBy('event')->pluck('event'),
+            'events'         => (clone $adminAudits)->select('event')->distinct()->orderBy('event')->pluck('event'),
             'models'         => $models,
             'modelLabels'    => $models->mapWithKeys(function (string $model) {
                 return [$model => $this->modelLabel($model)];
             }),
-            'users'          => User::query()->whereNotNull('role_id')->orderBy('name')->get(['id', 'name', 'email']),
+            'users'          => User::query()->whereIn('type', ['admin', 'superadmin'])->orderBy('name')->get(['id', 'name', 'email']),
             'recentAccesses' => AuditLogAccess::query()
                 ->with('user')
                 ->orderByDesc('created_at')
@@ -168,7 +170,7 @@ class AuditLogController extends Controller
 
     private function filteredAudits(array $filters): Builder
     {
-        return Audit::query()
+        return $this->adminAuditQuery()
             ->whereDate('created_at', '>=', $filters['date_from'])
             ->whereDate('created_at', '<=', $filters['date_to'])
             ->when($filters['user_id'], function (Builder $query, $userId) {
@@ -182,6 +184,18 @@ class AuditLogController extends Controller
             })
             ->when($filters['reference'], function (Builder $query, string $reference) use ($filters) {
                 $this->whereAuditReferenceMatches($query, $reference, $filters['auditable_type']);
+            });
+    }
+
+    private function adminAuditQuery(): Builder
+    {
+        return Audit::query()
+            ->whereNotIn('event', AgentActivityIngestService::EVENTS)
+            ->where(function (Builder $query) {
+                $query->whereNull('user_id')
+                    ->orWhereDoesntHave('user', function (Builder $userQuery) {
+                        $userQuery->where('type', 'agent');
+                    });
             });
     }
 

@@ -133,26 +133,47 @@ class SyncController extends Controller
     public function store(Request $request): JsonResponse
     {
         $request->validate([
-            'matricule' => 'required|string',
-            'sync_uuid' => 'required|string',
-            'cycles'    => 'nullable|array',
-            'collectes' => 'nullable|array',
+            'matricule' => ['required', 'string', 'max:64'],
+            'sync_uuid' => ['required', 'string', 'max:191'],
+            'cycles'    => ['nullable', 'array', 'max:500'],
+            'cycles.*.cycle_uid' => ['required', 'string', 'max:191'],
+            'cycles.*.carnet_id' => ['required', 'integer', 'exists:carnets,id'],
+            'cycles.*.client_id' => ['required', 'integer', 'exists:clients,id'],
+            'cycles.*.montant_journalier' => ['required', 'numeric', 'min:1'],
+            'cycles.*.statut' => ['nullable', 'in:en_cours,termine,annule'],
+            'collectes' => ['nullable', 'array', 'max:2000'],
+            'collectes.*.collecte_uid' => ['required', 'string', 'max:191'],
+            'collectes.*.cycle_uid' => ['required', 'string', 'max:191'],
+            'collectes.*.client_id' => ['required', 'integer', 'exists:clients,id'],
+            'collectes.*.montant' => ['required', 'numeric', 'min:1'],
+            'collectes.*.pointage' => ['required', 'integer', 'min:1', 'max:31'],
+            'collectes.*.date_saisie' => ['required', 'date'],
+            'agents' => ['nullable', 'array', 'max:1'],
+            'agents.*.id' => ['required', 'integer'],
+            'agents.*.pin_hash' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/i'],
         ]);
 
-        $agent = Agent::where('code_agent', $request->matricule)->first();
+        $agent = $request->user()?->agent;
 
-        if (! $agent || ! $agent->can_sync) {
+        if (
+            ! $agent ||
+            ! $agent->actif ||
+            ! hash_equals((string) $agent->code_agent, (string) $request->matricule) ||
+            ! $agent->can_sync
+        ) {
             return response()->json([
                 'success' => false,
-                'message' => 'Synchronisation interdite ou agent introuvable.',
+                'message' => 'Synchronisation interdite ou compte agent non autorisé.',
             ], 403);
         }
-
-        Auth::login($agent->user);
 
         // Idempotence — on retourne le batch existant si déjà reçu
         $existingBatch = SyncBatch::where('sync_uuid', $request->sync_uuid)->first();
         if ($existingBatch) {
+            if ((int) $existingBatch->agent_id !== (int) $agent->id) {
+                return response()->json(['success' => false, 'message' => 'Identifiant de synchronisation déjà utilisé.'], 409);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => $this->batchMessage($existingBatch),
@@ -163,11 +184,41 @@ class SyncController extends Controller
             ]);
         }
 
+        foreach ($request->input('agents', []) as $agentData) {
+            if ((int) ($agentData['id'] ?? 0) !== (int) $agent->id) {
+                return response()->json(['success' => false, 'message' => 'Données agent non autorisées.'], 403);
+            }
+        }
+
+        $cycles = $request->input('cycles', []);
+        $collectes = $request->input('collectes', []);
+        $submittedCycles = collect($cycles)->keyBy('cycle_uid');
+
+        foreach ($cycles as $cycleData) {
+            $carnet = Carnet::where('id', $cycleData['carnet_id'])
+                ->where('agent_id', $agent->id)
+                ->first();
+
+            if (! $carnet || (int) $carnet->client_id !== (int) $cycleData['client_id']) {
+                return response()->json(['success' => false, 'message' => 'Un cycle concerne un carnet non attribué à cet agent.'], 422);
+            }
+        }
+
+        foreach ($collectes as $collecteData) {
+            $cycleUid = $collecteData['cycle_uid'];
+            $cycle = Cycle::where('cycle_uid', $cycleUid)
+                ->where('agent_id', $agent->id)
+                ->first();
+            $newCycle = $submittedCycles->get($cycleUid);
+            $cycleClientId = $cycle?->client_id ?? ($newCycle['client_id'] ?? null);
+
+            if (! $cycleClientId || (int) $cycleClientId !== (int) $collecteData['client_id']) {
+                return response()->json(['success' => false, 'message' => 'Une collecte concerne un cycle non attribué à cet agent.'], 422);
+            }
+        }
+
         DB::beginTransaction();
         try {
-            $collectes = $request->input('collectes', []);
-            $cycles    = $request->input('cycles', []);
-
             // =========================================================================
             // 1. VÉRIFICATION DES CONFLITS SUR LES NOUVEAUX CYCLES (Création concurrente)
             // =========================================================================
@@ -304,10 +355,17 @@ class SyncController extends Controller
      */
     public function batchStatus(string $syncUuid): JsonResponse
     {
-        $batch = SyncBatch::where('sync_uuid', $syncUuid)->first();
+        $agent = auth()->user()?->agent;
+        if (! $agent || ! $agent->actif) {
+            return response()->json(['status' => 'forbidden'], 403);
+        }
+
+        $batch = SyncBatch::where('sync_uuid', $syncUuid)
+            ->where('agent_id', $agent->id)
+            ->first();
 
         if (! $batch) {
-            return response()->json(['status' => 'not_found'], 200);
+            return response()->json(['status' => 'not_found'], 404);
         }
 
         $response = [
@@ -320,6 +378,35 @@ class SyncController extends Controller
         }
 
         return response()->json($response);
+    }
+
+    public function cancelBatch(string $syncUuid): JsonResponse
+    {
+        $agent = auth()->user()?->agent;
+        if (! $agent || ! $agent->actif) {
+            return response()->json(['success' => false, 'message' => 'Compte agent non autorisé.'], 403);
+        }
+
+        $batch = SyncBatch::where('sync_uuid', $syncUuid)
+            ->where('agent_id', $agent->id)
+            ->first();
+
+        if (! $batch) {
+            return response()->json(['success' => false, 'message' => 'Synchronisation introuvable.'], 404);
+        }
+
+        if ($batch->status !== 'pending_review') {
+            return response()->json(['success' => false, 'message' => 'Cette synchronisation ne peut plus être annulée.'], 409);
+        }
+
+        DB::transaction(function () use ($batch) {
+            $batch->update([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+            ]);
+        });
+
+        return response()->json(['success' => true, 'status' => 'cancelled']);
     }
 
     /**
@@ -496,6 +583,10 @@ class SyncController extends Controller
             'bonus_en_attente'     => $bonusEnAttente,
             'historique_paiements' => $historiquePaiements,
             'sync_batches'         => $syncBatches,
+            'server_time'          => now()->toIso8601String(),
+            'offline_access_until' => now()->addDays(7)->toIso8601String(),
+            'server_time'          => now()->toIso8601String(),
+            'offline_access_until' => now()->addDays(7)->toIso8601String(),
             'stats_performance'    => [
                 'historique_courbe'                => $historiqueVolumeMensuel,
                 'volume_historique_global'         => (float) $volumeHistoriqueGlobal,

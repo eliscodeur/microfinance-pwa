@@ -55,8 +55,21 @@ class LoginController extends Controller
                 $request->session()->regenerate();
 
                 if ($request->expectsJson()) {
-                    // 1. Récupérer l'agent
                     $agent = Agent::where('user_id', $user->id)->first();
+
+                    if (! $agent) {
+                        Auth::logout();
+
+                        return response()->json(['message' => 'Profil agent introuvable.'], 404);
+                    }
+
+                    if (! $agent->actif) {
+                        Auth::logout();
+
+                        return response()->json(['message' => 'Votre compte agent est désactivé.'], 403);
+                    }
+
+                    $serverTime = now();
 
                     return response()->json([
                         'agent' => [
@@ -68,7 +81,9 @@ class LoginController extends Controller
                             'sync'      => $agent->can_sync,
                             'pin_hash'  => $agent->pin_hash,
                         ],
-
+                        'server_time' => $serverTime->toIso8601String(),
+                        'offline_access_until' => $serverTime->copy()->addDays(7)->toIso8601String(),
+                        'csrf_token' => csrf_token(),
                     ], 200);
                 }
 

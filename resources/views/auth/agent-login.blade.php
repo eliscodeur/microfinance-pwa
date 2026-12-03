@@ -127,6 +127,9 @@
                     <form id="pwa-login-form">
                         @csrf
                         <div id="error-alert" class="alert alert-danger d-none py-2 px-3 small rounded-3"></div>
+                        <div class="alert alert-info py-2 px-3 small rounded-3">
+                            En ligne, utilisez votre mot de passe serveur. Sans réseau, utilisez le PIN local créé sur cet appareil.
+                        </div>
 
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-secondary">Matricule Agent</label>
@@ -139,7 +142,7 @@
                         </div>
 
                         <div class="mb-4">
-                            <label class="form-label small fw-bold text-secondary">Mot de passe</label>
+                            <label class="form-label small fw-bold text-secondary">Mot de passe serveur ou PIN local hors ligne</label>
                             <div class="input-group">
                                 <span class="input-group-text border-end-0 text-primary"><i
                                         class="bi bi-lock"></i></span>
@@ -156,6 +159,9 @@
                             <span id="btn-text">Se connecter</span>
                             <div id="btn-spinner" class="spinner-border spinner-border-sm d-none" role="status"></div>
                             <i id="btn-icon" class="bi bi-arrow-right"></i>
+                        </button>
+                        <button type="button" id="btn-local-unlock" class="btn btn-outline-success w-100 mt-3 d-none">
+                            <i class="bi bi-shield-lock me-2"></i>Déverrouiller avec mon PIN local
                         </button>
                     </form>
                 </div>
@@ -223,7 +229,8 @@
 
 <script type="module">
     import {
-        getAgentDB
+        getAgentDB,
+        recordAgentActivity
     } from '/js/db-manager.js';
 
     // Sel de sécurité pour le hachage
@@ -272,6 +279,53 @@
 
     // Événement unique de soumission du formulaire
     const loginForm = document.getElementById('pwa-login-form');
+    const matriculeInput = document.getElementById('username');
+    const localUnlockButton = document.getElementById('btn-local-unlock');
+    const readLocalAuth = (matricule) => {
+        const storedAuth = localStorage.getItem(`auth_v1_${matricule}`);
+        if (!storedAuth) return null;
+        try {
+            return JSON.parse(storedAuth);
+        } catch (error) {
+            console.error('Le profil local est illisible; une reconnexion en ligne est requise.', error);
+            return null;
+        }
+    };
+    const refreshLocalUnlockButton = () => {
+        const matricule = matriculeInput.value.trim();
+        const localAuth = readLocalAuth(matricule);
+        localUnlockButton.classList.toggle('d-none', !localAuth?.pin_hash);
+    };
+    matriculeInput.addEventListener('input', refreshLocalUnlockButton);
+    refreshLocalUnlockButton();
+
+    localUnlockButton.addEventListener('click', async () => {
+        const matricule = matriculeInput.value.trim();
+        const localAuth = readLocalAuth(matricule);
+        const elements = {
+            matricule,
+            password: document.getElementById('password').value,
+            alertBox: document.getElementById('error-alert'),
+            btn: document.getElementById('btn-local-unlock'),
+            btnText: null,
+            spinner: null,
+            btnIcon: null
+        };
+        const setUIState = (loading) => {
+            elements.btn.disabled = loading;
+            if (loading) elements.alertBox.classList.add('d-none');
+        };
+
+        try {
+            if (!localAuth?.pin_hash) throw new Error('Aucun accès local n’est configuré pour ce matricule.');
+            await ouvrirSessionLocale(elements, localAuth, setUIState);
+        } catch (error) {
+            elements.alertBox.textContent = error.message;
+            elements.alertBox.classList.remove('d-none');
+            setUIState(false);
+        }
+    });
+
     if (loginForm) {
         loginForm.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -297,34 +351,21 @@
                 if (loading && elements.alertBox) elements.alertBox.classList.add('d-none');
             };
 
+            let serverStatus = null;
+            let localAuth = null;
             try {
                 if (typeof CryptoJS === 'undefined') throw new Error(
                     "Erreur : Bibliothèque de sécurité manquante.");
 
-                const agentKey = `auth_v1_${elements.matricule}`;
-                const localAuth = JSON.parse(localStorage.getItem(agentKey));
+                localAuth = readLocalAuth(elements.matricule);
 
-                // --- CAS 1 : CONNEXION OFFLINE (Local) ---
-                if (localAuth && localAuth.pin_hash) {
-                    const inputHash = CryptoJS.SHA256(elements.password + elements.matricule + PIN_SALT)
-                        .toString();
-
-                    if (inputHash === localAuth.pin_hash) {
-                        if (navigator.onLine) {
-                            checkStatus(elements.matricule);
-                        }
-                        setUIState(true, "Accès autorisé...");
-                        localStorage.setItem('current_agent_matricule', elements.matricule);
-                        localStorage.setItem('session_active', true);
-                        window.location.href = "/pwa/dashboard";
-                        return;
-                    } else {
-                        throw new Error("Code PIN incorrect pour ce compte.");
+                if (!navigator.onLine) {
+                    if (!localAuth?.pin_hash) {
+                        throw new Error("Une première connexion en ligne est nécessaire pour configurer cet appareil.");
                     }
+                    await ouvrirSessionLocale(elements, localAuth, setUIState);
+                    return;
                 }
-
-                // --- CAS 2 : CONNEXION ONLINE (Initialisation) ---
-                if (!navigator.onLine) throw new Error("Internet requis pour configurer cet appareil.");
 
                 setUIState(true, "Vérification serveur...");
 
@@ -343,11 +384,24 @@
                 });
 
                 const data = await response.json();
+                serverStatus = response.status;
 
-                if (!response.ok) throw new Error(data.message || "Identifiants invalides.");
+                if (!response.ok) {
+                    if (localAuth?.pin_hash) {
+                        await recordAgentActivity({
+                            event: 'agent_session_denied',
+                            payload: { reason: 'server_authentication_rejected', http_status: response.status }
+                        }, elements.matricule);
+                    }
+                    throw new Error(data.message || "Identifiants invalides.");
+                }
+                if (data.csrf_token) {
+                    document.querySelector('meta[name="csrf-token"]')?.setAttribute('content', data.csrf_token);
+                }
                 if (data.agent.actif == false) throw new Error("Votre compte a été révoqué");
-                if (data.agent.sync == false) throw new Error(
-                    "Votre compte n'est pas autorisé à synchroniser les données");
+                localStorage.removeItem(`pwa_account_revoked_${elements.matricule}`);
+                data.agent.offline_access_until = data.offline_access_until;
+                data.agent.offline_last_seen_at = data.server_time;
 
                 const serverPinHash = data.agent.pin_hash;
 
@@ -378,8 +432,8 @@
 
                     if (inputHash === serverPinHash) {
                         setUIState(true, "Initialisation...");
-                        return finalizeLogin(null, data.agent, elements.matricule, data.token, true,
-                            serverPinHash);
+                        return await finalizeLogin(null, data.agent, elements.matricule, data.token, true,
+                            serverPinHash, setUIState);
                     } else {
                         await Swal.fire({
                             icon: 'error',
@@ -427,11 +481,20 @@
 
                     if (newPin) {
                         setUIState(true, "Initialisation...");
-                        return finalizeLogin(newPin, data.agent, elements.matricule, data.token, false);
+                        return await finalizeLogin(newPin, data.agent, elements.matricule, data.token, false,
+                            null, setUIState);
                     }
                 }
 
             } catch (error) {
+                if (localAuth?.pin_hash && (!serverStatus || serverStatus >= 500)) {
+                    try {
+                        await ouvrirSessionLocale(elements, localAuth, setUIState);
+                        return;
+                    } catch (localError) {
+                        error = localError;
+                    }
+                }
                 if (error.message.includes('CSRF') || error.message.includes('419')) {
                     await refreshToken();
                 }
@@ -444,60 +507,152 @@
         });
     }
 
-    async function finalizeLogin(pin, authObj, matricule, token, isRecovery = false, existingHash = null) {
+    async function ouvrirSessionLocale(elements, localAuth, setUIState) {
+        const now = Date.now();
+        if (localStorage.getItem(`pwa_account_revoked_${elements.matricule}`) === 'true') {
+            throw new Error("Ce compte a été désactivé lors d’une vérification en ligne. Contactez votre administrateur.");
+        }
+        let expiresAt = Date.parse(localAuth.offline_access_until || '');
+        if (!Number.isFinite(expiresAt)) {
+            const lastSyncAt = Date.parse(localStorage.getItem('last_sync') || '');
+            if (Number.isFinite(lastSyncAt) && now >= lastSyncAt && now - lastSyncAt <= 7 * 24 * 60 * 60 * 1000) {
+                expiresAt = lastSyncAt + 7 * 24 * 60 * 60 * 1000;
+                localAuth.offline_access_until = new Date(expiresAt).toISOString();
+            }
+        }
+        const lastSeenAt = Date.parse(localAuth.offline_last_seen_at || '');
+        const attemptKey = `pwa_pin_attempts_${elements.matricule}`;
+        const attempts = JSON.parse(localStorage.getItem(attemptKey) || '{"count":0}');
+
+        if (attempts.blocked_until && attempts.blocked_until > now) {
+            const minutes = Math.ceil((attempts.blocked_until - now) / 60000);
+            throw new Error(`Trop de tentatives. Réessayez dans ${minutes} minute(s).`);
+        }
+        if (!Number.isFinite(expiresAt)) {
+            throw new Error("Une connexion en ligne est nécessaire pour autoriser l’accès local.");
+        }
+        if (now > expiresAt) {
+            await recordAgentActivity({
+                event: 'agent_offline_session_expired',
+                payload: { allowed_until: localAuth.offline_access_until }
+            }, elements.matricule);
+            throw new Error("L’autorisation hors ligne a expiré. Connectez-vous en ligne pour la renouveler.");
+        }
+        if (Number.isFinite(lastSeenAt) && now + 5 * 60 * 1000 < lastSeenAt) {
+            throw new Error("La date de l’appareil semble incorrecte. Vérifiez-la puis reconnectez-vous en ligne.");
+        }
+
+        const inputHash = CryptoJS.SHA256(elements.password + elements.matricule + PIN_SALT).toString();
+        if (inputHash !== localAuth.pin_hash) {
+            const failedCount = (attempts.count || 0) + 1;
+            const blockedUntil = failedCount >= 5 ? now + 5 * 60 * 1000 : null;
+            localStorage.setItem(attemptKey, JSON.stringify({
+                count: blockedUntil ? 0 : failedCount,
+                blocked_until: blockedUntil
+            }));
+            await recordAgentActivity({
+                event: 'agent_local_unlock_failed',
+                payload: { attempts: failedCount }
+            }, elements.matricule);
+            throw new Error(blockedUntil
+                ? "PIN incorrect. L’accès local est temporairement verrouillé pendant 5 minutes."
+                : "PIN local incorrect.");
+        }
+
+        localStorage.removeItem(attemptKey);
+        localAuth.offline_last_seen_at = new Date(now).toISOString();
+        localStorage.setItem(`auth_v1_${elements.matricule}`, JSON.stringify(localAuth));
+        localStorage.setItem('current_agent_matricule', elements.matricule);
+        localStorage.setItem('pwa_auth_mode', 'local');
+        await recordAgentActivity({
+            event: 'agent_session_opened',
+            connectivity: navigator.onLine ? 'online' : 'offline',
+            payload: { auth_mode: 'local_pin' }
+        }, elements.matricule);
+        localStorage.setItem('session_active', 'true');
+        localStorage.setItem('lastActivity', String(now));
+        setUIState(true, "Accès autorisé...");
+        window.location.href = "/pwa/dashboard";
+    }
+
+    async function finalizeLogin(pin, authObj, matricule, token, isRecovery = false, existingHash = null, setUIState) {
         const agentKey = `auth_v1_${matricule}`;
         let finalHash = existingHash;
 
         if (!isRecovery) {
+            setUIState(true, "Enregistrement du PIN...");
             finalHash = CryptoJS.SHA256(pin + matricule + PIN_SALT).toString();
 
-            try {
-                await fetch("{{ route('pwa.pin.update') }}", {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify({
-                        matricule: matricule,
-                        pin_hash: finalHash
-                    })
-                });
-            } catch (error) {
-                console.warn("Échec synchro serveur, on continue en local.");
+            const pinResponse = await fetch("{{ route('pwa.pin.update') }}", {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    matricule: matricule,
+                    pin_hash: finalHash
+                })
+            });
+            if (pinResponse.redirected && new URL(pinResponse.url).pathname === '/agent/login') {
+                throw new Error("La session serveur a expiré. Reconnectez-vous puis réessayez.");
+            }
+            if (!pinResponse.headers.get('content-type')?.includes('application/json')) {
+                throw new Error("Réponse serveur invalide pendant l’enregistrement du PIN.");
+            }
+            const pinResult = await pinResponse.json();
+            if (!pinResponse.ok || !pinResult.success) {
+                throw new Error(pinResult.message || "Le PIN n’a pas pu être enregistré sur le serveur.");
             }
         }
 
         authObj.pin_hash = finalHash;
 
+        setUIState(true, "Préparation du stockage local...");
+        const storageManager = navigator.storage;
+        if (storageManager?.persist) {
+            localStorage.setItem('pwa_storage_persisted', 'pending');
+            try {
+                storageManager.persist()
+                    .then((persisted) => {
+                        localStorage.setItem('pwa_storage_persisted', persisted ? 'true' : 'false');
+                    })
+                    .catch((error) => {
+                        console.warn('Le navigateur n’a pas confirmé le stockage persistant.', error);
+                        localStorage.setItem('pwa_storage_persisted', 'false');
+                    });
+            } catch (error) {
+                console.warn('Le navigateur n’a pas confirmé le stockage persistant.', error);
+                localStorage.setItem('pwa_storage_persisted', 'false');
+            }
+        } else {
+            localStorage.setItem('pwa_storage_persisted', 'false');
+        }
+
         localStorage.setItem(agentKey, JSON.stringify(authObj));
         localStorage.setItem('current_agent_matricule', matricule);
+        localStorage.setItem('pwa_auth_mode', 'server');
+        setUIState(true, "Journalisation de la connexion...");
+        await recordAgentActivity({
+            event: 'agent_session_opened',
+            connectivity: 'online',
+            payload: { auth_mode: 'server_password' }
+        }, matricule);
         localStorage.setItem('session_active', 'true');
+        localStorage.setItem('lastActivity', String(Date.now()));
 
         if (token) {
             localStorage.setItem('auth_token', token);
         }
+        setUIState(true, "Ouverture de votre espace...");
         if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
             navigator.serviceWorker.controller.postMessage({
                 action: 'cachePrivatePages'
             });
         }
         window.location.href = "/pwa/sync";
-    }
-
-    async function checkStatus(matricule) {
-        try {
-            const check = await fetch(`/pwa/check-status/${matricule}`, {
-                credentials: 'same-origin'
-            });
-            const status = await check.json();
-            if (status.actif === false) {
-                const agentKey = `auth_v1_${matricule}`;
-                localStorage.removeItem(agentKey);
-                throw new Error("Compte désactivé par l'admin.");
-            }
-        } catch (e) {}
     }
 
     let deferredPrompt;
