@@ -147,7 +147,7 @@
             document.head.appendChild(styleBlock);
             if (sessionActive !== 'true') {
                 document.documentElement.style.display = 'none'; // Cache instantanément toute la page
-                window.location.replace("/agent/login");
+                window.location.replace("{{ route('pwa.login', ['return' => request()->fullUrl()]) }}");
                 return;
             }
             styleBlock.remove();
@@ -156,7 +156,7 @@
             const authAgent = JSON.parse(localStorage.getItem(auth) || 'null');
             if (!authAgent) {
                 document.documentElement.style.display = 'none';
-                window.location.replace("/agent/login");
+                window.location.replace("{{ route('pwa.login', ['return' => request()->fullUrl()]) }}");
                 return;
             }
 
@@ -167,18 +167,16 @@
             }
             const elPhoto = document.getElementById('agent-photo');
 
-            // 1. On prépare les chemins
+          
             const baseUrl = window.location.origin;
             const defaultAvatar = baseUrl + '/images/default-avatar.png';
 
-            // 2. On vérifie si authAgent.photo existe et n'est pas vide/undefined
+           
             if (elPhoto) {
                 if (authAgent.photo && authAgent.photo.trim() !== "") {
-                    // On s'assure qu'il y a un slash entre le dossier et le nom du fichier
                     const photoPath = authAgent.photo.startsWith('/') ? authAgent.photo : '/' + authAgent.photo;
                     elPhoto.src = baseUrl + '/storage/' + photoPath;
 
-                    // Sécurité au cas où le fichier n'existe plus sur le serveur
                     elPhoto.onerror = function() {
                         if (this.src !== defaultAvatar) {
                             this.src = defaultAvatar;
@@ -199,7 +197,7 @@
         })();
 
         function deconnexion() {
-            // Fermeture automatique du menu latéral avant d'afficher l'alerte
+           
             if (typeof toggleSidebar === 'function') {
                 toggleSidebar();
             }
@@ -229,7 +227,7 @@
                     }
                     localStorage.setItem('session_active', 'false');
                     sessionStorage.clear();
-                    window.location.replace("/agent/login");
+                    window.location.replace("{{ route('pwa.login') }}");
                 }
             });
         }
@@ -268,7 +266,7 @@
                         icon: 'error',
                         confirmButtonText: 'Continuer'
                     });
-                    window.location.replace('/agent/login');
+                    window.location.replace("{{ route('pwa.login') }}");
                 }
             } catch (error) {
                 console.error("Impossible de vérifier le statut (serveur injoignable)");
@@ -287,28 +285,7 @@
     </script>
 
     <script>
-        // if ('serviceWorker' in navigator) {
-        //     window.addEventListener('load', () => {
-
-        //         if (navigator.serviceWorker.controller) {
-        //             console.log("Service Worker déjà actif, pas besoin de réenregistrer intensivement.");
-        //             return;
-        //         }
-
-        //         navigator.serviceWorker.register('/sw.js')
-        //             .then(reg => {
-        //                 console.log("SW enregistré avec succès");
-
-
-        //                 if (reg.active) {
-        //                     reg.active.postMessage({
-        //                         action: 'cachePrivatePages'
-        //                     });
-        //                 }
-        //             })
-        //             .catch(err => console.error("Erreur SW:", err));
-        //     });
-        // }
+       
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', async () => {
                 try {
@@ -344,21 +321,45 @@
             if (localStorage.getItem('session_active') !== 'true' || sessionLockInProgress) return;
             const lastActivity = localStorage.getItem('lastActivity');
             const now = Date.now();
+            const matricule = localStorage.getItem('current_agent_matricule');
+            let authData = null;
+            try {
+                authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
+            } catch (error) {
+                console.error('Les données d’accès local sont illisibles.', error);
+            }
+            let offlineAccessUntil = Date.parse(authData?.offline_access_until || '');
+            if (!Number.isFinite(offlineAccessUntil)) {
+                const lastSyncAt = Date.parse(localStorage.getItem('last_sync') || '');
+                if (Number.isFinite(lastSyncAt) && now >= lastSyncAt &&
+                    now - lastSyncAt <= 7 * 24 * 60 * 60 * 1000) {
+                    offlineAccessUntil = lastSyncAt + 7 * 24 * 60 * 60 * 1000;
+                }
+            }
+            const lastSeenAt = Date.parse(authData?.offline_last_seen_at || '');
+
+            if (!Number.isFinite(offlineAccessUntil) || now > offlineAccessUntil ||
+                (Number.isFinite(lastSeenAt) && now + 5 * 60 * 1000 < lastSeenAt)) {
+                sessionLockInProgress = true;
+                localStorage.setItem('session_active', 'false');
+                window.location.replace("{{ route('pwa.login', ['return' => request()->fullUrl()]) }}");
+                return;
+            }
 
             if (lastActivity && now - Number(lastActivity) > SESSION_TIMEOUT) {
                 sessionLockInProgress = true;
                 localStorage.setItem('session_active', 'false');
-                try {
-                    if (window.recordPwaActivity) {
-                        await window.recordPwaActivity({
-                            event: 'agent_session_locked',
-                            payload: { reason: 'inactivity' }
-                        });
-                    }
-                } catch (error) {
-                    console.error('Échec de journalisation du verrouillage local.', error);
-                }
-                window.location.replace("/agent/login");
+                // try {
+                //     if (window.recordPwaActivity) {
+                //         await window.recordPwaActivity({
+                //             event: 'agent_session_locked',
+                //             payload: { reason: 'inactivity' }
+                //         });
+                //     }
+                // } catch (error) {
+                //     console.error('Échec de journalisation du verrouillage local.', error);
+                // }
+                window.location.replace("{{ route('pwa.login', ['return' => request()->fullUrl()]) }}");
             }
         }
 
@@ -391,19 +392,19 @@
         import { recordAgentActivity } from '/js/db-manager.js';
 
         window.recordPwaActivity = recordAgentActivity;
-        window.addEventListener('offline', () => {
-            recordAgentActivity({
-                event: 'agent_connectivity_changed',
-                connectivity: 'offline',
-                payload: { state: 'offline' }
-            }).catch(error => console.error('Échec de journalisation du mode hors ligne.', error));
-        });
+        // window.addEventListener('offline', () => {
+        //     recordAgentActivity({
+        //         event: 'agent_connectivity_changed',
+        //         connectivity: 'offline',
+        //         payload: { state: 'offline' }
+        //     }).catch(error => console.error('Échec de journalisation du mode hors ligne.', error));
+        // });
         window.addEventListener('online', () => {
-            recordAgentActivity({
-                event: 'agent_connectivity_changed',
-                connectivity: 'online',
-                payload: { state: 'online' }
-            }).catch(error => console.error('Échec de journalisation du retour en ligne.', error));
+            // recordAgentActivity({
+            //     event: 'agent_connectivity_changed',
+            //     connectivity: 'online',
+            //     payload: { state: 'online' }
+            // }).catch(error => console.error('Échec de journalisation du retour en ligne.', error));
             verifierStatutAgentForce();
         });
     </script>

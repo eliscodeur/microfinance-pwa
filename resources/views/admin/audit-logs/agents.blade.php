@@ -32,8 +32,7 @@
             <i class="bi bi-info-circle text-primary fs-5"></i>
             <div class="small text-muted">
                 La période porte sur la réception serveur, horodatage de référence pour l’audit. Pour chaque activité,
-                l’heure déclarée par l’appareil est également conservée et affichée séparément. Les détails sensibles,
-                notamment PIN, mots de passe et jetons, sont masqués.
+                l’heure déclarée par l’appareil est également conservée et affichée séparément.
             </div>
         </div>
 

@@ -33,6 +33,13 @@ class AgentActivityController extends Controller
             ], 403);
         }
 
+        if (! $agent->can_sync) {
+            return response()->json([
+                'success' => false,
+                'message' => 'La synchronisation n’est pas autorisée pour ce compte.',
+            ], 403);
+        }
+
         $accepted = $activityIngest->ingest(
             $agent,
             $validated['events'],

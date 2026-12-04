@@ -113,7 +113,7 @@
             // On récupère l'instance réelle pour vérifier l'ouverture
             const database = getAgentDB();
             if (!database) {
-                window.location.replace("{{ route('agent.login') }}");
+                window.location.replace("{{ route('pwa.login') }}");
             }
 
             if (!database.isOpen()) await database.open();

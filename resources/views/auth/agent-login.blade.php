@@ -127,8 +127,8 @@
                     <form id="pwa-login-form">
                         @csrf
                         <div id="error-alert" class="alert alert-danger d-none py-2 px-3 small rounded-3"></div>
-                        <div class="alert alert-info py-2 px-3 small rounded-3">
-                            En ligne, utilisez votre mot de passe serveur. Sans réseau, utilisez le PIN local créé sur cet appareil.
+                        <div class="alert alert-info py-2 px-3 small rounded-3" id="login-mode-message">
+                            Après la première connexion, utilisez le PIN local jusqu’à l’expiration de son autorisation.
                         </div>
 
                         <div class="mb-3">
@@ -142,7 +142,7 @@
                         </div>
 
                         <div class="mb-4">
-                            <label class="form-label small fw-bold text-secondary">Mot de passe serveur ou PIN local hors ligne</label>
+                            <label class="form-label small fw-bold text-secondary" id="password-label">PIN local ou mot de passe serveur</label>
                             <div class="input-group">
                                 <span class="input-group-text border-end-0 text-primary"><i
                                         class="bi bi-lock"></i></span>
@@ -244,7 +244,7 @@
 
         if (modalEl && typeof bootstrap !== 'undefined') {
             pinModalInstance = new bootstrap.Modal(modalEl, {
-                backdrop: 'static', // Empêche de fermer en cliquant à côté
+                backdrop: 'static', 
                 keyboard: false
             });
         }
@@ -281,6 +281,8 @@
     const loginForm = document.getElementById('pwa-login-form');
     const matriculeInput = document.getElementById('username');
     const localUnlockButton = document.getElementById('btn-local-unlock');
+    const passwordInput = document.getElementById('password');
+    const forceServerLogin = new URLSearchParams(window.location.search).get('mode') === 'server';
     const readLocalAuth = (matricule) => {
         const storedAuth = localStorage.getItem(`auth_v1_${matricule}`);
         if (!storedAuth) return null;
@@ -291,10 +293,64 @@
             return null;
         }
     };
+    const getOfflineAccessExpiry = (localAuth) => {
+        let expiresAt = Date.parse(localAuth?.offline_access_until || '');
+        if (!Number.isFinite(expiresAt)) {
+            const lastSyncAt = Date.parse(localStorage.getItem('last_sync') || '');
+            const now = Date.now();
+            if (Number.isFinite(lastSyncAt) && now >= lastSyncAt && now - lastSyncAt <= 7 * 24 * 60 * 60 * 1000) {
+                expiresAt = lastSyncAt + 7 * 24 * 60 * 60 * 1000;
+            }
+        }
+        return expiresAt;
+    };
+    const getLoginSuccessTarget = (fallback) => {
+        const requestedTarget = new URLSearchParams(window.location.search).get('return');
+        if (requestedTarget) {
+            try {
+                const target = new URL(requestedTarget, window.location.origin);
+                if (target.origin === window.location.origin &&
+                    target.pathname.startsWith('/pwa/') &&
+                    target.pathname !== '/pwa/login') {
+                    return `${target.pathname}${target.search}${target.hash}`;
+                }
+            } catch (error) {
+                console.warn('La destination de retour locale est invalide.', error);
+            }
+        }
+        if (window.location.pathname.startsWith('/pwa/') &&
+            window.location.pathname !== '/pwa/login') {
+            return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        }
+        return fallback;
+    };
+    const refreshLoginModeMessage = () => {
+        const localAuth = readLocalAuth(matriculeInput.value.trim());
+        const hasValidLocalAccess = localAuth?.pin_hash &&
+            Date.now() <= getOfflineAccessExpiry(localAuth);
+        const passwordLabel = document.getElementById('password-label');
+        const modeMessage = document.getElementById('login-mode-message');
+
+        if (forceServerLogin) {
+            passwordLabel.textContent = 'Mot de passe serveur';
+            modeMessage.textContent = 'Reconnectez-vous au serveur pour reprendre la synchronisation. Vos données locales sont conservées.';
+        } else if (hasValidLocalAccess) {
+            passwordLabel.textContent = 'PIN local';
+            modeMessage.textContent = 'Utilisez votre PIN local. L’autorisation locale reste valable jusqu’à son expiration.';
+        } else {
+            passwordLabel.textContent = 'Mot de passe serveur';
+            modeMessage.textContent = localAuth?.pin_hash
+                ? 'L’autorisation locale a expiré. Reconnectez-vous en ligne pour la renouveler.'
+                : 'La première connexion doit être effectuée en ligne pour configurer le PIN local.';
+        }
+    };
     const refreshLocalUnlockButton = () => {
         const matricule = matriculeInput.value.trim();
         const localAuth = readLocalAuth(matricule);
-        localUnlockButton.classList.toggle('d-none', !localAuth?.pin_hash);
+        const hasValidLocalAccess = localAuth?.pin_hash &&
+            Date.now() <= getOfflineAccessExpiry(localAuth);
+        localUnlockButton.classList.toggle('d-none', forceServerLogin || !hasValidLocalAccess);
+        refreshLoginModeMessage();
     };
     matriculeInput.addEventListener('input', refreshLocalUnlockButton);
     refreshLocalUnlockButton();
@@ -304,7 +360,7 @@
         const localAuth = readLocalAuth(matricule);
         const elements = {
             matricule,
-            password: document.getElementById('password').value,
+            password: passwordInput.value,
             alertBox: document.getElementById('error-alert'),
             btn: document.getElementById('btn-local-unlock'),
             btnText: null,
@@ -353,16 +409,26 @@
 
             let serverStatus = null;
             let localAuth = null;
+            let localAttempted = false;
             try {
                 if (typeof CryptoJS === 'undefined') throw new Error(
                     "Erreur : Bibliothèque de sécurité manquante.");
 
                 localAuth = readLocalAuth(elements.matricule);
 
+                const localAccessValid = localAuth?.pin_hash &&
+                    Date.now() <= getOfflineAccessExpiry(localAuth);
+                if (!forceServerLogin && localAccessValid) {
+                    localAttempted = true;
+                    await ouvrirSessionLocale(elements, localAuth, setUIState);
+                    return;
+                }
+
                 if (!navigator.onLine) {
                     if (!localAuth?.pin_hash) {
                         throw new Error("Une première connexion en ligne est nécessaire pour configurer cet appareil.");
                     }
+                    localAttempted = true;
                     await ouvrirSessionLocale(elements, localAuth, setUIState);
                     return;
                 }
@@ -487,8 +553,10 @@
                 }
 
             } catch (error) {
-                if (localAuth?.pin_hash && (!serverStatus || serverStatus >= 500)) {
+                if (!forceServerLogin && !localAttempted && localAuth?.pin_hash &&
+                    (!serverStatus || serverStatus >= 500)) {
                     try {
+                        localAttempted = true;
                         await ouvrirSessionLocale(elements, localAuth, setUIState);
                         return;
                     } catch (localError) {
@@ -545,7 +613,7 @@
         const inputHash = CryptoJS.SHA256(elements.password + elements.matricule + PIN_SALT).toString();
         if (inputHash !== localAuth.pin_hash) {
             const failedCount = (attempts.count || 0) + 1;
-            const blockedUntil = failedCount >= 5 ? now + 5 * 60 * 1000 : null;
+            const blockedUntil = failedCount >= 5 ? now + 2 * 60 * 1000 : null;
             localStorage.setItem(attemptKey, JSON.stringify({
                 count: blockedUntil ? 0 : failedCount,
                 blocked_until: blockedUntil
@@ -555,7 +623,7 @@
                 payload: { attempts: failedCount }
             }, elements.matricule);
             throw new Error(blockedUntil
-                ? "PIN incorrect. L’accès local est temporairement verrouillé pendant 5 minutes."
+                ? "PIN incorrect. L’accès local est temporairement verrouillé pendant 2 minutes."
                 : "PIN local incorrect.");
         }
 
@@ -572,7 +640,7 @@
         localStorage.setItem('session_active', 'true');
         localStorage.setItem('lastActivity', String(now));
         setUIState(true, "Accès autorisé...");
-        window.location.href = "/pwa/dashboard";
+        window.location.href = getLoginSuccessTarget('/pwa/dashboard');
     }
 
     async function finalizeLogin(pin, authObj, matricule, token, isRecovery = false, existingHash = null, setUIState) {
@@ -652,7 +720,7 @@
                 action: 'cachePrivatePages'
             });
         }
-        window.location.href = "/pwa/sync";
+        window.location.href = getLoginSuccessTarget('/pwa/sync');
     }
 
     let deferredPrompt;

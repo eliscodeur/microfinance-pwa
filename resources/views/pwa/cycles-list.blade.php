@@ -223,7 +223,7 @@
                                                         ${cycle.montant_journalier} F
                                                     </a>
                                                     ${estTermine 
-                                                        ? '<span class="badge bg-success" style="font-size: 0.55rem;">Terminé (31/31)</span>' 
+                                                        ? '<span class="badge bg-success" style="font-size: 0.55rem;">Clôturé</span>' 
                                                         : `<span class="badge bg-light text-primary border" style="font-size: 0.55rem;">${nbrPointages} / 31 pts</span>`
                                                     }
                                                     <i class="bi ${estSynchro ? 'bi-cloud-check-fill text-info' : 'bi-cloud-arrow-up text-warning'}" style="font-size: 0.8rem;"></i>

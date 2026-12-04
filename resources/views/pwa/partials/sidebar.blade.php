@@ -114,7 +114,7 @@
         
         if (sessionActive !== 'true') {
             document.documentElement.style.display = 'none'; 
-            window.location.replace("/agent/login");
+            window.location.replace("{{ route('pwa.login', ['return' => request()->fullUrl()]) }}");
             return;
         }
 
@@ -124,7 +124,7 @@
         
         if (!authAgent) {
             document.documentElement.style.display = 'none';
-            window.location.replace("/agent/login");
+            window.location.replace("{{ route('pwa.login', ['return' => request()->fullUrl()]) }}");
             return;
         }
 
@@ -199,7 +199,7 @@
                 localStorage.setItem('session_active', 'false');
                 localStorage.removeItem('current_agent_matricule');
                 sessionStorage.clear();
-                window.location.replace("/agent/login");
+                window.location.replace("{{ route('pwa.login') }}");
             }
         });
     }

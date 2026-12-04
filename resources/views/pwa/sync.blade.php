@@ -46,11 +46,11 @@
                             <span id="count-collectes"
                                 class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
                         </div>
-                        <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                        <!-- <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
                             <span class="text-secondary">Événements d’audit</span>
                             <span id="count-audit-events"
                                 class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
-                        </div>
+                        </div> -->
                         <div class="d-flex justify-content-between align-items-center pt-3">
                             <span class="fw-bold text-dark">Montant total</span>
                             <span id="total-amount" class="h4 fw-bold text-primary mb-0 shimmer-loading">0 FCFA</span>
@@ -272,6 +272,36 @@
         const getSyncKey = () => `pending_sync_job_${getMatricule()}`;
         const POLL_DELAY_MS = 8000;
 
+        function isLoginRedirect(response) {
+            if (!response.redirected) return false;
+            const pathname = new URL(response.url).pathname;
+            return pathname === '/agent/login' || pathname === '/pwa/login';
+        }
+
+        function getServerReconnectUrl() {
+            const loginUrl = new URL("{{ route('pwa.login') }}", window.location.origin);
+            loginUrl.searchParams.set('mode', 'server');
+            loginUrl.searchParams.set('return',
+                `${window.location.pathname}${window.location.search}${window.location.hash}`);
+            return loginUrl.toString();
+        }
+
+        async function afficherErreurSynchronisation(error, title = 'Synchronisation impossible') {
+            const message = error?.message || 'Vérifiez votre connexion puis réessayez.';
+            const needsServerLogin = /session serveur expirée|reconnectez-vous en ligne/i.test(message);
+            const result = await Swal.fire({
+                icon: 'warning',
+                title,
+                text: message,
+                showCancelButton: needsServerLogin,
+                confirmButtonText: needsServerLogin ? 'Se reconnecter pour synchroniser' : 'Compris',
+                cancelButtonText: 'Rester ici'
+            });
+            if (needsServerLogin && result.isConfirmed) {
+                window.location.assign(getServerReconnectUrl());
+            }
+        }
+
         window.syncRequestInFlight = false;
         window.batchStatusPolling = false;
         let swalLoader = null; // Pour contrôler l'overlay de progression
@@ -408,16 +438,16 @@
                     event: 'agent_sync_started',
                     payload: { reason: 'manual_or_resume' }
                 });
-                await synchroniserEvenements();
 
                 const cycles = await database.cycles.where('synced').equals(0).toArray();
                 const collectes = (await database.collectes.where('synced').equals(0).toArray())
                     .filter(collecte => !collecte.cancelled_at);
                 const agents = await database.agents.where('synced').equals(0).toArray();
+                const pendingEvents = await database.activity_events.where('synced').equals(0).count();
 
-                if (!cycles.length && !collectes.length && !agents.length) {
+                if (!cycles.length && !collectes.length && !agents.length && !pendingEvents) {
                     await window.rafraichirResumeSync();
-                    Swal.fire('Journal synchronisé', 'Les événements d’audit en attente ont été transmis au serveur.', 'success');
+                    Swal.fire('Déjà à jour', 'Aucune donnée locale n’est en attente.', 'info');
                     return;
                 }
 
@@ -432,8 +462,10 @@
                         }
                     });
 
-                if (authRes.redirected && new URL(authRes.url).pathname === '/agent/login') {
-                    window.location.replace('/agent/login');
+                if (isLoginRedirect(authRes)) {
+                    throw new Error('Session serveur expirée. Connectez-vous en ligne pour synchroniser.');
+                }
+                if (authRes.status === 401) {
                     throw new Error('Session serveur expirée. Connectez-vous en ligne pour synchroniser.');
                 }
                 if (!authRes.ok) {
@@ -451,7 +483,6 @@
                         event: 'agent_sync_failed',
                         payload: { reason: 'synchronization_not_authorized' }
                     });
-                    await synchroniserEvenements();
                     Swal.fire({
                         icon: 'info',
                         title: 'Synchronisation suspendue',
@@ -461,11 +492,17 @@
                     return;
                 }
 
+                await synchroniserEvenements();
+                if (!cycles.length && !collectes.length && !agents.length) {
+                    Swal.fire('Journal synchronisé', 'Les événements d’audit en attente ont été transmis au serveur.', 'success');
+                    return;
+                }
+
                 lancerProcessus(cycles, collectes, agents);
 
             } catch (e) {
                 console.error("Erreur check-sync-permission:", e);
-                Swal.fire('Erreur', e.message || 'Impossible de vérifier votre statut.', 'error');
+                await afficherErreurSynchronisation(e, 'Impossible de vérifier les droits de synchronisation');
             }
         };
 
@@ -591,8 +628,10 @@
                     });
                 }
 
-                if (response.redirected && new URL(response.url).pathname === '/agent/login') {
-                    window.location.replace('/agent/login');
+                if (isLoginRedirect(response)) {
+                    throw new Error('Session serveur expirée. Connectez-vous en ligne; les données locales sont conservées.');
+                }
+                if (response.status === 401) {
                     throw new Error('Session serveur expirée. Connectez-vous en ligne; les données locales sont conservées.');
                 }
                 if (!response.headers.get('content-type')?.includes('application/json')) {
@@ -628,12 +667,7 @@
                     payload: { reason: 'batch_submission_failed', message: error.message }
                 });
                 // Affichage propre du motif de refus automatique dans SweetAlert2
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Synchronisation bloquée',
-                    text: error.message,
-                    confirmButtonText: 'Compris'
-                });
+                await afficherErreurSynchronisation(error, 'Synchronisation bloquée');
             } finally {
                 window.syncRequestInFlight = false;
             }
@@ -660,6 +694,7 @@
             }
 
             try {
+                let lastPollingError = null;
                 while (true) {
                     const job = getPendingSyncJob();
                     if (!job || job.sync_uuid !== uuid) break;
@@ -683,12 +718,22 @@
                             }
                         });
 
-                        if (res.redirected && new URL(res.url).pathname === '/agent/login') {
-                            window.location.replace("{{ route('agent.login') }}");
+                        if (isLoginRedirect(res)) {
+                            await afficherErreurSynchronisation(new Error(
+                                'Session serveur expirée. Reconnectez-vous en ligne pour reprendre le suivi; les données locales sont conservées.'
+                            ), 'Suivi interrompu');
+                            return;
+                        }
+                        if (res.status === 401) {
+                            await afficherErreurSynchronisation(new Error(
+                                'Session serveur expirée. Reconnectez-vous en ligne pour reprendre le suivi; les données locales sont conservées.'
+                            ), 'Suivi interrompu');
                             return;
                         }
                         if (!res.headers.get('content-type')?.includes('application/json')) {
-                            window.location.replace("{{ route('agent.login') }}");
+                            await afficherErreurSynchronisation(new Error(
+                                'Réponse serveur invalide. Les données locales sont conservées; réessayez.'
+                            ), 'Suivi interrompu');
                             return;
                         }
                         if (!res.ok) {
@@ -705,6 +750,7 @@
                         }
 
                         const data = await res.json();
+                        lastPollingError = null;
                         const statut = data?.batch?.status || data?.status;
 
                         if (statut === 'valide' || statut === 'approved') {
@@ -722,6 +768,10 @@
                         }
                     } catch (fetchError) {
                         console.error("Erreur polling:", fetchError);
+                        if (fetchError.message !== lastPollingError) {
+                            await afficherErreurSynchronisation(fetchError, 'Erreur de suivi de synchronisation');
+                            lastPollingError = fetchError.message;
+                        }
                     }
 
                     await new Promise(r => setTimeout(r, POLL_DELAY_MS));
@@ -774,13 +824,16 @@
                     text: auditPending
                         ? 'Les collectes sont confirmées. Les événements d’audit seront renvoyés à la prochaine tentative.'
                         : 'Synchronisation réussie.',
-                    timer: 2000,
-                    showConfirmButton: false
+                    timer: auditPending ? undefined : 2000,
+                    showConfirmButton: auditPending,
+                    confirmButtonText: 'Rester sur Sync'
                 });
 
-                setTimeout(() => {
-                    window.location.href = "{{ route('pwa.index') }}";
-                }, 1500);
+                if (!auditPending) {
+                    setTimeout(() => {
+                        window.location.href = "{{ route('pwa.index') }}";
+                    }, 1500);
+                }
 
             } catch (error) {
                 Swal.fire('Erreur', 'Échec de mise à jour locale.', 'error');
@@ -850,9 +903,14 @@
                     });
                 }
 
-                if (response.redirected && new URL(response.url).pathname === '/agent/login') {
-                    window.location.replace('/agent/login');
+                if (isLoginRedirect(response)) {
                     throw new Error('Session serveur expirée. Reconnectez-vous en ligne; les données locales sont conservées.');
+                }
+                if (response.status === 401) {
+                    throw new Error('Session serveur expirée. Reconnectez-vous en ligne; les données locales sont conservées.');
+                }
+                if (!response.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error('Réponse serveur invalide. Reconnectez-vous en ligne; les données locales sont conservées.');
                 }
 
                 const result = await response.json();
@@ -903,9 +961,14 @@
                 });
 
                 const res = await fetch("{{ route('pwa.initial-data') }}?t=" + Date.now());
-                if (res.redirected && new URL(res.url).pathname === '/agent/login') {
-                    window.location.replace("{{ route('agent.login') }}");
+                if (isLoginRedirect(res)) {
+                    await afficherErreurSynchronisation(new Error(
+                        'Session serveur expirée. Reconnectez-vous en ligne pour charger les données initiales.'
+                    ), 'Initialisation interrompue');
                     return;
+                }
+                if (res.status === 401) {
+                    throw new Error('Session serveur expirée. Reconnectez-vous en ligne pour charger les données initiales.');
                 }
                 if (!res.ok) throw new Error("Session expirée");
                 if (!res.headers.get('content-type')?.includes('application/json')) {
@@ -946,15 +1009,11 @@
                 window.location.replace("{{ route('pwa.index') }}");
 
             } catch (e) {
-                if (e.message.includes("Session")) {
-                    window.location.href = "{{ route('agent.login') }}";
+                if (/session|reconnectez-vous en ligne/i.test(e.message)) {
+                    await afficherErreurSynchronisation(e, 'Initialisation interrompue');
                     return;
                 }
-                Swal.fire(
-                    'Initialisation impossible',
-                    e.message || 'Les données locales sont conservées. Vérifiez votre connexion puis réessayez.',
-                    'error'
-                );
+                await afficherErreurSynchronisation(e, 'Initialisation impossible');
             }
         }
 
@@ -1001,16 +1060,27 @@
                             }
                         });
                     }
-                    if (response.redirected && new URL(response.url).pathname === '/agent/login') {
-                        window.location.replace("{{ route('agent.login') }}");
+                    if (isLoginRedirect(response)) {
+                        await afficherErreurSynchronisation(new Error(
+                            'Session serveur expirée. Reconnectez-vous en ligne pour annuler le suivi; il reste conservé localement.'
+                        ), 'Annulation impossible');
                         return;
+                    }
+                    if (response.status === 401) {
+                        await afficherErreurSynchronisation(new Error(
+                            'Session serveur expirée. Reconnectez-vous en ligne pour annuler le suivi; il reste conservé localement.'
+                        ), 'Annulation impossible');
+                        return;
+                    }
+                    if (!response.headers.get('content-type')?.includes('application/json')) {
+                        throw new Error('Réponse serveur invalide. Le suivi local est conservé.');
                     }
                     const result = await response.json();
                     if (!response.ok || !result.success) {
                         throw new Error(result.message || 'La synchronisation n’a pas pu être annulée.');
                     }
                 } catch (error) {
-                    Swal.fire('Annulation impossible', error.message || 'Vérifiez votre connexion puis réessayez.', 'error');
+                    await afficherErreurSynchronisation(error, 'Annulation impossible');
                     return;
                 }
             }

@@ -15,7 +15,11 @@ class Authenticate extends Middleware
     protected function redirectTo($request)
     {
         if (! $request->expectsJson()) {
-            if ($request->is('pwa/*') || $request->is('agent/*')) {
+            if ($request->is('pwa/*')) {
+                return route('pwa.login', ['return' => $request->fullUrl()]);
+            }
+
+            if ($request->is('agent/*')) {
                 return route('agent.login');
             }
 

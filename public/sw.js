@@ -3,7 +3,7 @@ self.skipWaiting();
 
 // 1. Uniquement le strict minimum public au démarrage
 const PUBLIC_ASSETS = [
-    "/agent/login",
+    "/pwa/login",
     "/js/dexie.js",
     "/js/db-manager.js",
     "/js/bootstrap.bundle.min.js",
@@ -32,7 +32,16 @@ const PRIVATE_PAGES = [
     "/pwa/stats",
 ];
 
-const FALLBACK_PAGES = ["/pwa/dashboard", "/agent/login"];
+const FALLBACK_PAGES = ["/pwa/login", "/pwa/dashboard"];
+
+const isAgentLoginUrl = (value) => {
+    try {
+        const pathname = new URL(value, self.location.origin).pathname;
+        return pathname === "/agent/login" || pathname === "/pwa/login";
+    } catch {
+        return false;
+    }
+};
 
 // Fonction ultra-sécurisée pour écrire dans le cache sans faire planter le SW
 async function safeCachePut(cache, request, response) {
@@ -102,7 +111,7 @@ self.addEventListener("message", (event) => {
                         });
                         if (
                             response.ok &&
-                            !response.url.includes("/agent/login")
+                            !isAgentLoginUrl(response.url)
                         ) {
                             await safeCachePut(cache, url, response.clone());
                         }
@@ -162,7 +171,7 @@ self.addEventListener("fetch", (event) => {
                     const networkResponse = await fetch(event.request);
                     const redirectedToLogin =
                         networkResponse.redirected &&
-                        new URL(networkResponse.url).pathname === "/agent/login";
+                        isAgentLoginUrl(networkResponse.url);
                     if (redirectedToLogin && url.pathname.startsWith("/pwa/")) {
                         const exactCache = await caches.match(event.request);
                         if (exactCache) return exactCache;
@@ -171,11 +180,14 @@ self.addEventListener("fetch", (event) => {
                             const baseCache = await caches.match(url.pathname);
                             if (baseCache) return baseCache;
                         }
+
+                        const loginPage = await caches.match("/pwa/login");
+                        if (loginPage) return loginPage;
                     }
                     if (
                         networkResponse &&
                         networkResponse.ok &&
-                        !networkResponse.url.includes("/agent/login")
+                        !isAgentLoginUrl(networkResponse.url)
                     ) {
                         await safeCachePut(
                             cache,

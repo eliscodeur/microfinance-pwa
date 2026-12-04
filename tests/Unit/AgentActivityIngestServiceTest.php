@@ -4,6 +4,8 @@ namespace Tests\Unit;
 
 use App\Models\Agent;
 use App\Models\AgentActivityLog;
+use App\Models\User;
+use App\Http\Controllers\Api\AgentActivityController;
 use App\Services\AgentActivityIngestService;
 use App\Support\AuditValueSanitizer;
 use Illuminate\Database\Schema\Blueprint;
@@ -113,5 +115,41 @@ class AgentActivityIngestServiceTest extends TestCase
             $service->ingest($agent, [$expiredEvent], $request, 'sync-1')
         );
         $this->assertSame(2, AgentActivityLog::query()->count());
+    }
+
+    public function test_activity_events_are_not_accepted_without_sync_permission(): void
+    {
+        $agent = new Agent();
+        $agent->setRawAttributes([
+            'id' => 7,
+            'user_id' => 3,
+            'code_agent' => 'NEC-00007',
+            'actif' => true,
+            'can_sync' => false,
+        ], true);
+
+        $user = new User();
+        $user->setRelation('agent', $agent);
+
+        $request = Request::create('/pwa/activity-events', 'POST', [
+            'events' => [[
+                'uuid' => '0f22c8a9-9b67-4e16-a3d2-e62a52182580',
+                'event' => 'agent_collecte_updated',
+                'occurred_at' => now()->toIso8601String(),
+                'connectivity' => 'offline',
+                'device_id' => 'test-device',
+                'sequence' => 1,
+            ]],
+        ]);
+        $request->setUserResolver(fn () => $user);
+
+        $response = (new AgentActivityController())->store(
+            $request,
+            new AgentActivityIngestService(new AuditValueSanitizer())
+        );
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame(0, AgentActivityLog::query()->count());
+        $this->assertSame(0, DB::table('audits')->count());
     }
 }

@@ -60,6 +60,8 @@ Route::post('agent/login-submit', [LoginController::class, 'agentLogin'])->name(
 
 Route::post('logout', [LoginController::class, 'logout'])->name('logout');
 
+Route::get('/pwa/login', [LoginController::class, 'showAgentLogin'])->name('pwa.login');
+
 Route::middleware(['auth', 'role:Admin', 'no-cache'])->prefix('admin')->name('admin.')->group(function () {
 
     // ==========================================
