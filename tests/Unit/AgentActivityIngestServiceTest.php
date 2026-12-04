@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Models\Agent;
 use App\Models\AgentActivityLog;
+use App\Models\SyncBatch;
 use App\Models\User;
 use App\Http\Controllers\Api\AgentActivityController;
 use App\Services\AgentActivityIngestService;
@@ -64,6 +65,14 @@ class AgentActivityIngestServiceTest extends TestCase
             $table->string('ip_address')->nullable();
             $table->string('user_agent')->nullable();
             $table->string('tags')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('sync_batches', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('agent_id');
+            $table->string('sync_uuid')->unique();
+            $table->string('status');
             $table->timestamps();
         });
     }
@@ -151,5 +160,52 @@ class AgentActivityIngestServiceTest extends TestCase
         $this->assertSame(403, $response->getStatusCode());
         $this->assertSame(0, AgentActivityLog::query()->count());
         $this->assertSame(0, DB::table('audits')->count());
+    }
+
+    public function test_agent_can_submit_audit_events_for_its_existing_batch_while_sync_is_locked(): void
+    {
+        SyncBatch::query()->create([
+            'agent_id' => 7,
+            'sync_uuid' => 'sync-batch-7',
+            'status' => 'pending_review',
+        ]);
+
+        $agent = new Agent();
+        $agent->setRawAttributes([
+            'id' => 7,
+            'user_id' => 3,
+            'code_agent' => 'NEC-00007',
+            'actif' => true,
+            'can_sync' => false,
+        ], true);
+        $user = new User();
+        $user->setRawAttributes(['id' => 3], true);
+        $agent->setRelation('user', $user);
+
+        $event = [
+            'uuid' => '0f22c8a9-9b67-4e16-a3d2-e62a52182582',
+            'event' => 'agent_sync_submitted',
+            'occurred_at' => now()->toIso8601String(),
+            'connectivity' => 'online',
+            'device_id' => 'test-device',
+            'sequence' => 2,
+        ];
+        $request = Request::create('/pwa/activity-events', 'POST', [
+            'events' => [$event],
+            'sync_uuid' => 'sync-batch-7',
+        ]);
+        $request->setUserResolver(function () use ($user, $agent) {
+            $user->setRelation('agent', $agent);
+            return $user;
+        });
+
+        $response = (new AgentActivityController())->store(
+            $request,
+            new AgentActivityIngestService(new AuditValueSanitizer())
+        );
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame([$event['uuid']], $response->getData(true)['accepted_event_uuids']);
+        $this->assertSame('sync-batch-7', AgentActivityLog::query()->first()->sync_uuid);
     }
 }

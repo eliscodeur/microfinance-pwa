@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SyncBatch;
 use App\Services\AgentActivityIngestService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -33,7 +34,13 @@ class AgentActivityController extends Controller
             ], 403);
         }
 
-        if (! $agent->can_sync) {
+        $belongsToAgentBatch = ! empty($validated['sync_uuid'])
+            && SyncBatch::query()
+                ->where('sync_uuid', $validated['sync_uuid'])
+                ->where('agent_id', $agent->id)
+                ->exists();
+
+        if (! $agent->can_sync && ! $belongsToAgentBatch) {
             return response()->json([
                 'success' => false,
                 'message' => 'La synchronisation n’est pas autorisée pour ce compte.',
