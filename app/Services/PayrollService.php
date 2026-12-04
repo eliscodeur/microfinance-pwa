@@ -2,6 +2,7 @@
 namespace App\Services;
 
 use App\Models\Agent;
+use App\Models\Bonus;
 use App\Models\Carnet;
 use App\Models\SalaryGrid;
 use Carbon\Carbon;
@@ -39,30 +40,25 @@ class PayrollService
             return $carnet->categoryTontine->prix ?? 0;
         });
 
-        // 3. Récupérer le montant total des paiements non inclus (commissions sur cycle) pour affiner la grille
-        $totalBonus = DB::table('paiements')
-            ->where('agent_id', $agent->id)
-            ->whereBetween('created_at', [$dateDebut, $dateFin])
-            ->whereNull('inclus_dans_salaire_at')
-            ->whereExists(function ($query) {
-                $query->select(DB::raw(1))
-                    ->from('bonuses')
-                    ->whereColumn('bonuses.paiement_id', 'paiements.id')
-                    ->whereNull('cycle_id');
-            })
-            ->sum('montant_total');
+        // Attribute chaque versement à ses lignes de bonus, sans mélanger commissions de cycle et bonus manuels.
+        $eligiblePayment = function ($query) use ($agent, $dateDebut, $dateFin) {
+            $query->where('agent_id', $agent->id)
+                ->whereBetween('created_at', [$dateDebut, $dateFin])
+                ->whereNull('inclus_dans_salaire_at')
+                ->where('type', '!=', 'rejet');
+        };
 
-        $totalCommissionCycle = DB::table('paiements')
+        $totalBonus = Bonus::query()
             ->where('agent_id', $agent->id)
-            ->whereBetween('created_at', [$dateDebut, $dateFin])
-            ->whereNull('inclus_dans_salaire_at')
-            ->whereExists(function ($query) {
-                $query->select(DB::raw(1))
-                    ->from('bonuses')
-                    ->whereColumn('bonuses.paiement_id', 'paiements.id')
-                    ->whereNotNull('cycle_id');
-            })
-            ->sum('montant_total');
+            ->whereNull('cycle_id')
+            ->whereHas('paiement', $eligiblePayment)
+            ->sum('montant');
+
+        $totalCommissionCycle = Bonus::query()
+            ->where('agent_id', $agent->id)
+            ->whereNotNull('cycle_id')
+            ->whereHas('paiement', $eligiblePayment)
+            ->sum('montant');
 
         // 4. Interroger la grille salariale
         $grilleModel = new SalaryGrid();

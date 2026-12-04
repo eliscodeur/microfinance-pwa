@@ -2,212 +2,342 @@
 
 @section('header')
 <div class="d-flex align-items-center w-100 bg-white py-1">
-    
-        <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
-            <i class="bi bi-list fs-3 me-3"></i>
-        </button>
-    
+    <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
+        <i class="bi bi-list fs-3 me-3"></i>
+    </button>
     <div class="d-flex align-items-center flex-grow-1">
-        <h5 class="fw-bold mb-0 text-primary">
-            <!-- <i class="bi bi-wallet2 me-2"></i> -->
-            Mes Gains
-        </h5>
+        <h5 class="fw-bold mb-0 text-primary">Mes commissions</h5>
     </div>
-
 </div>
 @endsection
 
 @section('content')
 <div class="container py-3" style="padding-bottom: 80px;">
-    
-    {{-- Résumé des gains (Cards Soft) --}}
-    <div class="row g-2 mb-4">
+    <div class="d-flex align-items-end justify-content-between gap-3 mb-2">
+        <div>
+            <label for="commission-month" class="form-label small fw-semibold text-secondary mb-1">Mois de paie</label>
+            <input id="commission-month" type="month" class="form-control form-control-sm">
+        </div>
+    </div>
+
+    <div id="report-status" class="small text-muted mb-3" role="status" aria-live="polite">
+        Chargement du relevé...
+    </div>
+
+    <div class="row g-2 mb-3">
         <div class="col-6">
-            <div class="card bg-white border-0 shadow-sm rounded-4">
-                <div class="card-body text-center py-3">
-                    <i class="bi bi-hourglass-split text-primary fs-4 d-block mb-1"></i>
-                    <small class="text-muted d-block" style="font-size: 0.75rem;">En attente</small>
-                    <span class="fw-bold text-primary" id="total-attente" style="font-size: 1.1rem;">0 F</span>
+            <div class="card h-100 border-0 shadow-sm rounded-4">
+                <div class="card-body py-3">
+                    <small class="text-muted d-block">Commission retenue pour le salaire</small>
+                    <span id="salary-commission-total" class="fw-bold text-primary fs-5">—</span>
+                    <small id="salary-commission-caption" class="text-muted d-block mt-1">Calcul du mois sélectionné</small>
                 </div>
             </div>
         </div>
         <div class="col-6">
-            <div class="card bg-white border-0 shadow-sm rounded-4">
-                <div class="card-body text-center py-3">
-                    <i class="bi bi-check-circle-fill text-success fs-4 d-block mb-1"></i>
-                    <small class="text-muted d-block" style="font-size: 0.75rem;">Dernier Payé</small>
-                    <span class="fw-bold text-success" id="dernier-paiement" style="font-size: 1.1rem;">0 F</span>
+            <div class="card h-100 border-0 shadow-sm rounded-4">
+                <div class="card-body py-3">
+                    <small class="text-muted d-block">Commissions attribuées ce mois</small>
+                    <span id="attributed-total" class="fw-bold text-dark fs-5">—</span>
+                    <small class="text-muted d-block mt-1">Selon la date d’attribution</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card h-100 border-0 shadow-sm rounded-4">
+                <div class="card-body py-3">
+                    <small class="text-muted d-block">Commissions versées ce mois</small>
+                    <span id="paid-total" class="fw-bold text-success fs-5">—</span>
+                    <small class="text-muted d-block mt-1">Selon la date du versement</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card h-100 border-0 shadow-sm rounded-4">
+                <div class="card-body py-3">
+                    <small class="text-muted d-block">À percevoir</small>
+                    <span id="outstanding-total" class="fw-bold text-warning fs-5">—</span>
+                    <small class="text-muted d-block mt-1">Tous les mois confondus</small>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Navigation par onglets (Pills arrondis) --}}
-    <div class="nav nav-pills mb-3 bg-light p-1 rounded-4 shadow-sm" id="pills-tab" role="tablist">
-        <li class="nav-item flex-grow-1" role="presentation">
-            <button class="nav-link active rounded-4 border-0 w-100 py-2" id="tab-attente" data-bs-toggle="pill" data-bs-target="#view-attente" type="button">
-                À venir
-            </button>
-        </li>
-        <li class="nav-item flex-grow-1" role="presentation">
-            <button class="nav-link rounded-4 border-0 w-100 py-2" id="tab-historique" data-bs-toggle="pill" data-bs-target="#view-historique" type="button">
-                Historique
-            </button>
-        </li>
+    <div class="alert alert-light border small text-secondary rounded-4 mb-3">
+        La base salariale correspond aux commissions de cycle comptabilisées pour le mois sélectionné.
+        Les commissions non versées restent à percevoir, même si elles datent d’un mois précédent.
     </div>
 
-    {{-- Zone de contenu --}}
-    <div class="tab-content mt-3" id="pills-tabContent">
-        {{-- Liste "À venir" --}}
-        <div class="tab-pane fade show active" id="view-attente" role="tabpanel">
-            <div id="list-bonus-attente" class="row g-2">
-                <div class="text-center py-5">
-                    <div class="spinner-border text-primary spinner-border-sm"></div>
-                    <p class="text-muted small mt-2">Chargement des gains...</p>
-                </div>
-            </div>
-        </div>
+    <ul class="nav nav-pills nav-fill bg-light p-1 rounded-4 shadow-sm mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active rounded-4" data-bs-toggle="pill" data-bs-target="#month-commissions"
+                type="button" role="tab">Détail du mois</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link rounded-4" data-bs-toggle="pill" data-bs-target="#outstanding-commissions"
+                type="button" role="tab">À percevoir</button>
+        </li>
+    </ul>
 
-        {{-- Liste "Historique" --}}
-        <div class="tab-pane fade" id="view-historique" role="tabpanel">
-            <div id="list-paiements-valides" class="row g-2">
-                {{-- Injecté par JS --}}
+    <div class="tab-content">
+        <section class="tab-pane fade show active" id="month-commissions" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0">Attribuées pendant le mois</h6>
+                <span id="attributed-count" class="badge bg-light text-secondary rounded-pill">0</span>
             </div>
-        </div>
+            <div id="attributed-list" class="mb-4"></div>
+
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0">Versées pendant le mois</h6>
+                <span id="paid-count" class="badge bg-light text-secondary rounded-pill">0</span>
+            </div>
+            <div id="paid-list"></div>
+
+            <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+                <h6 class="fw-bold mb-0">Refusées pendant le mois</h6>
+                <span id="rejected-count" class="badge bg-light text-secondary rounded-pill">0</span>
+            </div>
+            <div id="rejected-list"></div>
+        </section>
+
+        <section class="tab-pane fade" id="outstanding-commissions" role="tabpanel">
+            <p class="small text-muted">Commissions de cycle attribuées et non encore versées, toutes périodes confondues.</p>
+            <div id="outstanding-list"></div>
+        </section>
     </div>
 </div>
 
-
 <script type="module">
-    import { getAgentDB, populateDatabase, DBManager, db } from '/js/db-manager.js';
-    document.addEventListener('DOMContentLoaded', async () => {
-        
-        await refreshFinanceDashboard();
-    });
+    import { getAgentDB } from '/js/db-manager.js';
 
-    async function refreshFinanceDashboard() {
-        const db = getAgentDB();
-        if (!db) return;
+    const reportUrl = "{{ route('pwa.gains.data') }}";
+    const monthInput = document.getElementById('commission-month');
+    const reportStatus = document.getElementById('report-status');
 
-        try {
-            
-            // 1. Récupération des bonus en attente (Dexie)
-            const bonus = await db.bonus_en_attente.orderBy('date_attribution').reverse().toArray();
-            const total = bonus.reduce((sum, b) => sum + Number(b.montant), 0);
-            
-            const totalAttenteEl = document.getElementById('total-attente');
-            if (totalAttenteEl) {
-                totalAttenteEl.innerText = `${total.toLocaleString()} F`;
-            }
+    function formatMoney(value) {
+        return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(value || 0))} FCFA`;
+    }
 
-            const listAttente = document.getElementById('list-bonus-attente');
-            if (listAttente) {
-                listAttente.innerHTML = bonus.map(b => `
-                    <div class="col-12">
-                        <div class="card border-0 shadow-sm rounded-4 mb-2">
-                            <div class="card-body d-flex align-items-center p-3">
-                                <div class="rounded-circle bg-light p-2 me-3">
-                                    <i class="bi ${b.cycle_id ? 'bi-arrow-repeat' : 'bi-award'} text-primary"></i>
-                                </div>
-                                <div class="flex-grow-1">
-                                    <h6 class="mb-0 fw-bold small text-capitalize">${b.motif || 'Commission / Gratification'}</h6>
-                                    <small class="text-muted" style="font-size: 0.7rem;">${new Date(b.date_attribution).toLocaleDateString()}</small>
-                                </div>
-                                <div class="fw-bold text-primary">${Number(b.montant).toLocaleString()} F</div>
+    function formatDate(value) {
+        if (!value) return 'Date non disponible';
+        const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+        return Number.isNaN(date.getTime()) ? 'Date non disponible' :
+            new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(date);
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[character]);
+    }
+
+    function getCommissionStatus(commission) {
+        if (commission.status === 'refuse') {
+            return '<span class="badge bg-danger-subtle text-danger">Refusée</span>';
+        }
+        if (commission.payment_reference) {
+            return commission.included_in_salary
+                ? '<span class="badge bg-primary-subtle text-primary">Intégrée à la paie</span>'
+                : '<span class="badge bg-success-subtle text-success">Versée</span>';
+        }
+        if (commission.status === 'valide') {
+            return '<span class="badge bg-info-subtle text-info">Validée, en attente de versement</span>';
+        }
+        return '<span class="badge bg-warning-subtle text-warning-emphasis">En attente de validation</span>';
+    }
+
+    function renderCommissionRows(containerId, commissions, dateField) {
+        const container = document.getElementById(containerId);
+        if (!commissions?.length) {
+            container.innerHTML = '<div class="text-center text-muted small py-4">Aucune commission pour cette période.</div>';
+            return;
+        }
+
+        container.innerHTML = commissions.map(commission => {
+            const cycleLabel = commission.cycle_uid || `#${commission.cycle_id}`;
+            const client = commission.client_name || 'Client non renseigné';
+            const carnet = commission.carnet_number ? ` · Carnet ${commission.carnet_number}` : '';
+            const date = commission[dateField] || commission.attributed_at;
+            const paymentReference = commission.payment_reference
+                ? `<div class="small text-muted mt-1">Réf. versement : ${escapeHtml(commission.payment_reference)}</div>`
+                : '';
+
+            return `
+                <article class="card border-0 shadow-sm rounded-4 mb-2">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="min-w-0">
+                                <div class="fw-semibold text-dark">${escapeHtml(client)}</div>
+                                <div class="small text-muted">Cycle ${escapeHtml(cycleLabel)}${escapeHtml(carnet)}</div>
+                                <div class="small text-muted">${escapeHtml(formatDate(date))}</div>
+                                ${paymentReference}
+                            </div>
+                            <div class="text-end flex-shrink-0">
+                                <div class="fw-bold text-primary">${formatMoney(commission.amount)}</div>
+                                <div class="mt-1">${getCommissionStatus(commission)}</div>
                             </div>
                         </div>
                     </div>
-                `).join('') || '<p class="text-center text-muted small py-4">Aucun gain en attente.</p>';
-            }
+                </article>`;
+        }).join('');
+    }
 
-            // 2. Récupération des paiements validés
-            const paiements = await db.paiements_valides.orderBy('created_at').reverse().toArray();
-            
-            const dernierPaiementEl = document.getElementById('dernier-paiement');
-            if (paiements.length > 0 && dernierPaiementEl) {
-                dernierPaiementEl.innerText = `${Number(paiements[0].montant_total).toLocaleString()} F`;
-            }
+    function renderReport(report, stale = false, details = '') {
+        document.getElementById('salary-commission-total').textContent =
+            report.commission_salary_basis === null ? '—' : formatMoney(report.commission_salary_basis);
+        const salaryStatusLabels = {
+            brouillon: 'brouillon',
+            rejete: 'rejetée',
+            valide: 'validée',
+            paye: 'payée'
+        };
+        const salaryStatus = report.salary_status
+            ? `Paie ${salaryStatusLabels[report.salary_status] || report.salary_status} · `
+            : '';
+        document.getElementById('salary-commission-caption').textContent = report.salary_recorded
+            ? `Base retenue · ${salaryStatus.replace(' · ', '')}`
+            : `${salaryStatus}prévision selon les commissions déjà versées`;
+        document.getElementById('attributed-total').textContent =
+            report.commission_attributed_total === null ? '—' : formatMoney(report.commission_attributed_total);
+        document.getElementById('paid-total').textContent =
+            report.commission_paid_total === null ? '—' : formatMoney(report.commission_paid_total);
+        document.getElementById('outstanding-total').textContent = formatMoney(report.commission_outstanding_total);
 
-            const listHistorique = document.getElementById('list-paiements-valides');
-            if (listHistorique) {
-                listHistorique.innerHTML = paiements.map(p => `
-                    <div class="col-12 mb-2" onclick="voirDetailPaiement('${p.reference}')" style="cursor: pointer;">
-                        <div class="card border-0 shadow-sm rounded-4">
-                            <div class="card-body p-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                   ${p.type === 'deboursement' ? '<span class="badge bg-light text-success border-0 small text-capitalize">Déboursé</span>' : '<span class="badge bg-light text-danger border-0 small text-capitalize">Rejeté</span>'}
-                                    <small class="text-muted" style="font-size: 0.7rem;">${new Date(p.created_at).toLocaleDateString()}</small>
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="fw-bold small text-secondary">${p.reference}</span>
-                                    <span class="fw-bold text-success">${Number(p.montant_total).toLocaleString()} F</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `).join('') || '<p class="text-center text-muted small py-4">Aucun historique disponible.</p>';
-            }
+        const attributed = report.attributed_commissions || [];
+        const paid = report.paid_commissions || [];
+        const rejected = report.rejected_commissions || [];
+        const outstanding = report.outstanding_commissions || [];
+        document.getElementById('attributed-count').textContent = attributed.length;
+        document.getElementById('paid-count').textContent = paid.length;
+        document.getElementById('rejected-count').textContent = rejected.length;
+        renderCommissionRows('attributed-list', attributed, 'attributed_at');
+        renderCommissionRows('paid-list', paid, 'payment_date');
+        renderCommissionRows('rejected-list', rejected, 'attributed_at');
+        renderCommissionRows('outstanding-list', outstanding, 'attributed_at');
 
-        } catch (error) {
-            console.error("Erreur lors du chargement des gains :", error);
+        if (stale) {
+            const updated = report.generated_at ? `Dernier rapport reçu le ${formatDate(report.generated_at)}.` : '';
+            reportStatus.textContent = [details, updated, 'Données locales : le rapport peut ne pas inclure les changements récents.']
+                .filter(Boolean).join(' ');
+            reportStatus.className = 'small text-warning-emphasis mb-3';
+        } else {
+            reportStatus.textContent = `Rapport actualisé le ${new Intl.DateTimeFormat('fr-FR', {
+                dateStyle: 'medium',
+                timeStyle: 'short'
+            }).format(new Date(report.generated_at))}.`;
+            reportStatus.className = 'small text-success mb-3';
         }
     }
 
-    /**
-     * Affiche le détail d'un paiement et de ses bonus associés (imbriqués)
-     */
-    window.voirDetailPaiement = voirDetailPaiement;
-    async function voirDetailPaiement(ref) {
-        try {
-            const db = getAgentDB();
-            if (!db) return;
+    function cacheKey(month) {
+        const matricule = localStorage.getItem('current_agent_matricule') || 'agent';
+        return `pwa_commission_report_v1_${matricule}_${month}`;
+    }
 
-            // Recherche du paiement par sa référence unique
-            const paiement = await db.paiements_valides.where('reference').equals(ref).first();
-            
-            // Sécurité si le paiement ou les bonus imbriqués n'existent pas
-            if (!paiement || !paiement.bonuses || paiement.bonuses.length === 0) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Détails indisponibles',
-                    text: 'Aucune ligne de bonus détaillée n\'est rattachée à ce paiement.',
-                    confirmButtonText: 'Fermer',
-                    confirmButtonColor: '#6c757d'
-                });
+    function getCachedReport(month) {
+        try {
+            return JSON.parse(localStorage.getItem(cacheKey(month)) || 'null');
+        } catch (error) {
+            console.error('Le rapport de commissions local est illisible.', error);
+            return null;
+        }
+    }
+
+    async function getOfflineReport(month) {
+        const database = getAgentDB();
+        if (!database) return null;
+        if (!database.isOpen()) await database.open();
+
+        const monthStart = `${month}-01`;
+        const pending = (await database.bonus_en_attente.toArray())
+            .filter(item => item.cycle_id !== null && item.cycle_id !== undefined)
+            .map(item => ({
+                id: item.id,
+                amount: item.montant,
+                motif: item.motif,
+                status: item.statut,
+                attributed_at: item.date_attribution,
+                cycle_id: item.cycle_id
+            }));
+        const monthPending = pending.filter(item => String(item.attributed_at || '').slice(0, 7) === month);
+
+        return {
+            month,
+            generated_at: localStorage.getItem('last_sync'),
+            salary_recorded: false,
+            salary_status: null,
+            commission_salary_basis: null,
+            commission_attributed_total: null,
+            commission_paid_total: null,
+            commission_outstanding_total: pending.reduce((total, item) => total + Number(item.amount || 0), 0),
+            attributed_commissions: monthPending,
+            paid_commissions: [],
+            outstanding_commissions: pending,
+            report_complete: false,
+            month_start: monthStart
+        };
+    }
+
+    async function loadReport() {
+        const month = monthInput.value;
+        if (!month) return;
+
+        reportStatus.textContent = 'Actualisation du relevé...';
+        reportStatus.className = 'small text-muted mb-3';
+        const url = new URL(reportUrl, window.location.origin);
+        url.searchParams.set('month', month);
+
+        try {
+            const response = await fetch(url.toString(), {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+                throw new Error(response.status === 401
+                    ? 'La session serveur a expiré.'
+                    : 'Le relevé serveur est temporairement indisponible.');
+            }
+
+            const report = await response.json();
+            if (!report.success) throw new Error(report.message || 'Le relevé n’a pas pu être chargé.');
+            try {
+                localStorage.setItem(cacheKey(month), JSON.stringify(report));
+            } catch (storageError) {
+                console.error('Le rapport a été chargé mais n’a pas pu être conservé hors ligne.', storageError);
+            }
+            renderReport(report);
+        } catch (error) {
+            console.error('Erreur de chargement du relevé de commissions.', error);
+            const cached = getCachedReport(month);
+            if (cached) {
+                renderReport(cached, true, error.message);
                 return;
             }
 
-            let detailHtml = '<div class="list-group list-group-flush text-start">';
-            
-            // Parcours des bonus imbriqués (parfaitement visibles sur ton screen)
-            paiement.bonuses.forEach(b => {
-               
-                detailHtml += `
-                    <div class="list-group-item d-flex justify-content-between px-0 py-2 small border-bottom">
-                        <div>
-                            <span class="d-block fw-semibold text-dark">${b.motif || 'Commission Automatique'}</span>
-                            <small class="text-muted" style="font-size: 0.65rem;">Attribué le : ${new Date(b.date_attribution).toLocaleDateString()}</small>
-                        </div>
-                        <span class="fw-bold text-end align-self-center text-primary ${b.statut === 'refuse' ? 'text-danger' : ''}">${b.statut === 'refuse' ? '-' : '+'} ${Number(b.montant).toLocaleString()} F</span>
-                    </div>`;
-            });
-            
-            detailHtml += '</div>';
+            try {
+                const offlineReport = await getOfflineReport(month);
+                if (offlineReport) {
+                    renderReport(offlineReport, true,
+                        `${error.message} Les commissions en attente sont locales; les totaux du mois et la base salariale nécessitent une connexion.`);
+                    return;
+                }
+            } catch (offlineError) {
+                console.error('Impossible de lire les commissions locales.', offlineError);
+            }
 
-            // Affichage propre via SweetAlert2
-            Swal.fire({
-                title: `<div class="fs-5 fw-bold text-secondary">Référence ${ref}</div>`,
-                html: detailHtml,
-                confirmButtonText: 'Fermer la vue',
-                confirmButtonColor: '#0d6efd',
-                customClass: { popup: 'rounded-4' }
-            });
-
-        } catch (e) {
-            console.error("Erreur lors de l'ouverture du détail paiement :", e);
+            reportStatus.textContent = `${error.message} Aucun relevé local n’est disponible.`;
+            reportStatus.className = 'small text-danger mb-3';
         }
     }
+
+    const now = new Date();
+    monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    monthInput.addEventListener('change', loadReport);
+    loadReport();
 </script>
 @endsection
-
-

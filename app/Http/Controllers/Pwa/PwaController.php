@@ -8,8 +8,11 @@ use App\Models\Carnet;
 use App\Models\Client;
 use App\Models\Cycle;
 use App\Models\Paiement;
+use App\Models\Salaire;
 use App\Models\SyncBatch;
 use App\Models\SyncHistory;
+use App\Services\PayrollService;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -301,6 +304,130 @@ class PwaController extends Controller
     {
         return view('pwa.sync');
     }
+
+    public function gainsData(Request $request, PayrollService $payrollService)
+    {
+        $validated = $request->validate([
+            'month' => ['nullable', 'date_format:Y-m'],
+        ]);
+
+        $agent = $request->user()?->agent;
+        if (! $agent || ! $agent->actif) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Le compte agent est introuvable ou désactivé.',
+            ], 403);
+        }
+
+        $month = $validated['month'] ?? now()->format('Y-m');
+        $periodStart = Carbon::parse($month . '-01')->startOfMonth();
+        $periodEnd = $periodStart->copy()->endOfMonth();
+
+        $attributedCommissions = Bonus::query()
+            ->with(['cycle.carnet.client', 'paiement'])
+            ->where('agent_id', $agent->id)
+            ->whereNotNull('cycle_id')
+            ->where('statut', '!=', 'refuse')
+            ->whereBetween('date_attribution', [
+                $periodStart->toDateString(),
+                $periodEnd->toDateString(),
+            ])
+            ->orderByDesc('date_attribution')
+            ->get();
+
+        $rejectedCommissions = Bonus::query()
+            ->with(['cycle.carnet.client', 'paiement'])
+            ->where('agent_id', $agent->id)
+            ->whereNotNull('cycle_id')
+            ->where('statut', 'refuse')
+            ->whereBetween('date_attribution', [
+                $periodStart->toDateString(),
+                $periodEnd->toDateString(),
+            ])
+            ->orderByDesc('date_attribution')
+            ->get();
+
+        $paidCommissions = Bonus::query()
+            ->with(['cycle.carnet.client', 'paiement'])
+            ->where('agent_id', $agent->id)
+            ->whereNotNull('cycle_id')
+            ->whereHas('paiement', function ($query) use ($periodStart, $periodEnd) {
+                $query->whereBetween('created_at', [$periodStart, $periodEnd])
+                    ->where('type', '!=', 'rejet');
+            })
+            ->get()
+            ->sortByDesc(fn (Bonus $bonus) => $bonus->paiement?->created_at)
+            ->values();
+
+        $outstandingCommissions = Bonus::query()
+            ->with(['cycle.carnet.client', 'paiement'])
+            ->where('agent_id', $agent->id)
+            ->whereNotNull('cycle_id')
+            ->whereNull('paiement_id')
+            ->where('statut', 'en_attente')
+            ->orderByDesc('date_attribution')
+            ->get();
+
+        $savedSalary = Salaire::query()
+            ->where('agent_id', $agent->id)
+            ->where('mois', $periodStart->month)
+            ->where('annee', $periodStart->year)
+            ->first(['commission_cycle', 'statut']);
+
+        $salaryIsFinal = $savedSalary
+            && in_array(strtolower((string) $savedSalary->statut), ['valide', 'paye'], true);
+
+        $payrollCalculation = $salaryIsFinal
+            ? null
+            : $payrollService->calculerCommissionGlobaleCarnets(
+                $agent,
+                $periodStart->toDateString(),
+                $periodEnd->toDateString()
+            );
+
+        $formatCommission = static function (Bonus $bonus): array {
+            $cycle = $bonus->cycle;
+            $client = $cycle?->carnet?->client;
+            $payment = $bonus->paiement;
+            $clientName = trim(($client?->prenom ?? '') . ' ' . ($client?->nom ?? ''));
+
+            return [
+                'id' => $bonus->id,
+                'amount' => (float) $bonus->montant,
+                'motif' => $bonus->motif,
+                'status' => $bonus->statut,
+                'attributed_at' => $bonus->date_attribution?->toDateString(),
+                'cycle_id' => $bonus->cycle_id,
+                'cycle_uid' => $cycle?->cycle_uid,
+                'cycle_status' => $cycle?->statut,
+                'cycle_started_at' => $cycle?->date_debut?->toDateString(),
+                'carnet_number' => $cycle?->carnet?->numero,
+                'client_name' => $clientName !== '' ? $clientName : null,
+                'payment_reference' => $payment?->reference,
+                'payment_date' => $payment?->created_at?->toIso8601String(),
+                'included_in_salary' => (bool) $payment?->inclus_dans_salaire_at,
+            ];
+        };
+
+        return response()->json([
+            'success' => true,
+            'month' => $month,
+            'generated_at' => now()->toIso8601String(),
+            'salary_recorded' => (bool) $salaryIsFinal,
+            'salary_status' => $savedSalary?->statut,
+            'commission_salary_basis' => $salaryIsFinal
+                ? (float) $savedSalary->commission_cycle
+                : (float) ($payrollCalculation['montant_total_commission_cycle'] ?? 0),
+            'commission_attributed_total' => (float) $attributedCommissions->sum('montant'),
+            'commission_paid_total' => (float) $paidCommissions->sum('montant'),
+            'commission_outstanding_total' => (float) $outstandingCommissions->sum('montant'),
+            'attributed_commissions' => $attributedCommissions->map($formatCommission)->values(),
+            'rejected_commissions' => $rejectedCommissions->map($formatCommission)->values(),
+            'paid_commissions' => $paidCommissions->map($formatCommission)->values(),
+            'outstanding_commissions' => $outstandingCommissions->map($formatCommission)->values(),
+        ]);
+    }
+
     public function cyclesList()
     {
         return view('pwa.cycles-list');

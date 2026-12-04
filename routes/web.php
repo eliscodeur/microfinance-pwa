@@ -393,6 +393,7 @@ Route::middleware(['auth', 'role:Agent'])->prefix('pwa')->name('pwa.')->group(fu
         ->name('sync-batches.cancel')
         ->middleware('throttle:sync');
     Route::get('/check-sync-permission', [PwaController::class, 'checkPermission'])->name('check-sync-permission');
+    Route::get('/gains/rapport', [PwaController::class, 'gainsData'])->name('gains.data');
     Route::get('/gains', function () {
         return view('pwa/gains');
     })->name('gains');
