@@ -192,47 +192,136 @@ export async function populateDatabase(data, options = {}) {
                 if (data.sync_batches?.length)
                     await database.sync_batches.bulkPut(data.sync_batches);
 
-                // 3. Fusion des retraits dans les cycles
-                if (data.cycles?.length) {
-                    const normalizedCycles = data.cycles.map((cycle) => {
-                        // On filtre les retraits envoyés par l'API pour ce cycle spécifique
-                        const retraitsAssocies = (data.retraits || []).filter(
-                            (r) =>
-                                r.cycle_uid === cycle.cycle_uid ||
-                                Number(r.cycle_id) === Number(cycle.id),
-                        );
+                // Les IDs locaux sont auto-incrémentés et peuvent différer des IDs serveur.
+                const normalizeId = (value) => {
+                    const id = Number(value);
+                    return Number.isSafeInteger(id) && id > 0 ? id : null;
+                };
+                const existingCycles = await database.cycles.toArray();
+                const cyclesByUid = new Map(
+                    existingCycles
+                        .filter((cycle) => cycle.cycle_uid != null)
+                        .map((cycle) => [String(cycle.cycle_uid), cycle]),
+                );
+                const occupiedCycleIds = new Map(
+                    existingCycles.map((cycle) => [String(cycle.id), cycle]),
+                );
+                const localCycleIds = new Map();
+                const serverCycleIds = new Map();
 
-                        // Calcul de la somme des retraits
-                        const sommeRetraits = retraitsAssocies.reduce(
-                            (total, r) => total + Number(r.montant),
-                            0,
-                        );
+                // 3. Fusion des cycles et des retraits sans remplacer les clés locales.
+                for (const cycle of data.cycles || []) {
+                    const cycleUid = cycle.cycle_uid == null
+                        ? null
+                        : String(cycle.cycle_uid);
+                    const existing = cycleUid ? cyclesByUid.get(cycleUid) : null;
+                    const serverId = normalizeId(cycle.id);
+                    const serverIdOccupied = serverId !== null
+                        && occupiedCycleIds.has(String(serverId));
+                    const localId = existing?.id
+                        ?? (serverId !== null && !serverIdOccupied ? serverId : null);
 
-                        return {
-                            ...cycle,
-                            id: isNaN(cycle.id) ? cycle.id : Number(cycle.id),
-                            synced: 1,
-                           
-                            liste_retraits: retraitsAssocies,
-                            total_retraits_cumule: sommeRetraits,
-                         
-                            solde_net_final: Number(
-                                cycle.solde_restant_net || 0,
-                            ),
-                        };
+                    const retraitsAssocies = (data.retraits || [])
+                        .filter((retrait) =>
+                            retrait.cycle_uid === cycle.cycle_uid
+                            || Number(retrait.cycle_id) === Number(cycle.id),
+                        )
+                        .map((retrait) => ({
+                            ...retrait,
+                            cycle_id: localId ?? retrait.cycle_id,
+                            cycle_uid: retrait.cycle_uid || cycle.cycle_uid,
+                        }));
+                    const sommeRetraits = retraitsAssocies.reduce(
+                        (total, retrait) => total + Number(retrait.montant),
+                        0,
+                    );
+                    const normalizedCycle = {
+                        ...cycle,
+                        synced: 1,
+                        liste_retraits: retraitsAssocies,
+                        total_retraits_cumule: sommeRetraits,
+                        solde_net_final: Number(cycle.solde_restant_net || 0),
+                    };
+
+                    if (localId === null) {
+                        delete normalizedCycle.id;
+                    } else {
+                        normalizedCycle.id = localId;
+                    }
+
+                    const savedId = localId === null
+                        ? await database.cycles.add(normalizedCycle)
+                        : await database.cycles.put(normalizedCycle);
+
+                    if (cycleUid) {
+                        localCycleIds.set(cycleUid, savedId);
+                        cyclesByUid.set(cycleUid, {
+                            ...normalizedCycle,
+                            id: savedId,
+                        });
+                    }
+                    if (serverId !== null) {
+                        serverCycleIds.set(String(serverId), savedId);
+                    }
+                    occupiedCycleIds.set(String(savedId), {
+                        ...normalizedCycle,
+                        id: savedId,
                     });
-
-                    await database.cycles.bulkPut(normalizedCycles);
                 }
 
-                // 4. Collectes
-                if (data.collectes?.length) {
-                    const normalizedCollectes = data.collectes.map((coll) => ({
-                        ...coll,
-                        id: isNaN(coll.id) ? coll.id : Number(coll.id),
+                // 4. Fusion des collectes par UID pour éviter les collisions de clés uniques.
+                const existingCollectes = await database.collectes.toArray();
+                const collectesByUid = new Map(
+                    existingCollectes
+                        .filter((collecte) => collecte.collecte_uid != null)
+                        .map((collecte) => [String(collecte.collecte_uid), collecte]),
+                );
+                const occupiedCollecteIds = new Set(
+                    existingCollectes.map((collecte) => String(collecte.id)),
+                );
+
+                for (const collecte of data.collectes || []) {
+                    const collecteUid = collecte.collecte_uid == null
+                        ? null
+                        : String(collecte.collecte_uid);
+                    const existing = collecteUid
+                        ? collectesByUid.get(collecteUid)
+                        : null;
+                    const serverId = normalizeId(collecte.id);
+                    const localId = existing?.id
+                        ?? (serverId !== null && !occupiedCollecteIds.has(String(serverId))
+                            ? serverId
+                            : null);
+                    const cycleUid = collecte.cycle_uid == null
+                        ? null
+                        : String(collecte.cycle_uid);
+                    const localCycleId = (cycleUid && localCycleIds.get(cycleUid))
+                        ?? serverCycleIds.get(String(collecte.cycle_id));
+                    const normalizedCollecte = {
+                        ...collecte,
                         synced: 1,
-                    }));
-                    await database.collectes.bulkPut(normalizedCollectes);
+                    };
+
+                    if (localId === null) {
+                        delete normalizedCollecte.id;
+                    } else {
+                        normalizedCollecte.id = localId;
+                    }
+                    if (localCycleId !== undefined) {
+                        normalizedCollecte.cycle_id = localCycleId;
+                    }
+
+                    const savedId = localId === null
+                        ? await database.collectes.add(normalizedCollecte)
+                        : await database.collectes.put(normalizedCollecte);
+
+                    if (collecteUid) {
+                        collectesByUid.set(collecteUid, {
+                            ...normalizedCollecte,
+                            id: savedId,
+                        });
+                    }
+                    occupiedCollecteIds.add(String(savedId));
                 }
 
                 if (data.bonus_en_attente) {

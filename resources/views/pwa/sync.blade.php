@@ -791,17 +791,19 @@
                 //     headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json' }
                 // });
 
-                if (serverData.data) {
-                    await populateDatabase(serverData.data, {
-                        replaceAll: false
-                    });
-                    const matricule = getMatricule();
-                    const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
-                    if (authData && serverData.data.offline_access_until) {
-                        authData.offline_access_until = serverData.data.offline_access_until;
-                        authData.offline_last_seen_at = serverData.data.server_time;
-                        localStorage.setItem(`auth_v1_${matricule}`, JSON.stringify(authData));
-                    }
+                if (!serverData.data) {
+                    throw new Error('Le serveur a validé le lot, mais n’a pas renvoyé les données à actualiser.');
+                }
+
+                await populateDatabase(serverData.data, {
+                    replaceAll: false
+                });
+                const matricule = getMatricule();
+                const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
+                if (authData && serverData.data.offline_access_until) {
+                    authData.offline_access_until = serverData.data.offline_access_until;
+                    authData.offline_last_seen_at = serverData.data.server_time;
+                    localStorage.setItem(`auth_v1_${matricule}`, JSON.stringify(authData));
                 }
 
                 clearPendingSyncJob();
@@ -836,7 +838,18 @@
                 }
 
             } catch (error) {
-                Swal.fire('Erreur', 'Échec de mise à jour locale.', 'error');
+                console.error('Le lot est validé sur le serveur, mais la copie locale n’a pas été actualisée.', error);
+                const result = await Swal.fire({
+                    icon: 'warning',
+                    title: 'Données confirmées sur le serveur',
+                    text: `La copie de cet appareil n’a pas été actualisée. Le lot reste enregistré; réessayez la mise à jour locale. Détail : ${error?.message || 'erreur inconnue'}`,
+                    showCancelButton: true,
+                    confirmButtonText: 'Réessayer',
+                    cancelButtonText: 'Plus tard'
+                });
+                if (result.isConfirmed) {
+                    await finaliserTout(serverData);
+                }
             }
         }
 
