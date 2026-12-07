@@ -2,13 +2,13 @@
 @section('header')
     <div class="d-flex justify-content-between align-items-center w-100">
         <div class="d-flex align-items-center">
-            <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
-                <i class="bi bi-list fs-3 me-3"></i>
+            <button type="button" onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-2 border-0 home-menu-button" aria-label="Ouvrir le menu">
+                <i class="bi bi-list"></i>
             </button>
-            <div class="logo-container">
-                <img src="{{ asset('icons/icon-192x192.png') }}" class="logo-img" alt="Logo">
+            <div class="logo-container home-header-logo">
+                <img src="{{ asset('icons/icon-192x192.png') }}" class="logo-img" alt="Nana Eco">
             </div>
-            <span class="brand-text">Nana<span class="brand-subtext">Eco</span></span>
+            <span class="brand-text home-brand">Nana<span class="brand-subtext">Eco</span></span>
         </div>
 
         <!-- <div class="d-flex align-items-center">
@@ -20,49 +20,205 @@
     </div>
 @endsection
 @section('content')
-    <div class="container mt-n3">
-        <div class="card border-0 shadow-sm rounded-4 p-3 mb-3 cursor-pointer" style="cursor: pointer;">
-            <div class="row text-center align-items-center g-0">
-                <div class="col-4 border-end" onclick="goToCollecte()" style="cursor: pointer;">
-                    <small class="text-muted d-block mb-1" style="font-size: 0.70rem; white-space: nowrap;">
-                        <i class="bi bi-cash-coin text-success me-1"></i>Montant encaissé
+    <div class="container mt-n3 home-dashboard">
+        <div class="card border-0 shadow-sm rounded-4 mb-3 home-kpi-card">
+            <button type="button" class="home-kpi-primary text-start w-100 border-0 bg-transparent" onclick="goToCollecte()">
+                <span class="d-flex align-items-center gap-2 home-kpi-label">
+                    <i class="bi bi-cash-coin" aria-hidden="true"></i>Montant encaissé
+                </span>
+                <span class="fw-bold home-kpi-value" id="total-montant">0 F</span>
+                <i class="bi bi-arrow-up-right home-kpi-link" aria-hidden="true"></i>
+            </button>
+            <div class="row text-center align-items-stretch g-0 border-top home-kpi-secondary-row">
+                <div class="col-6 border-end home-kpi-secondary">
+                    <small class="d-block home-kpi-label">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i>Encaissés
                     </small>
-                    <span class="fw-bold text-success" id="total-montant" style="font-size: 0.85rem; white-space: nowrap;">0
-                        F</span>
+                    <span class="fw-bold home-kpi-secondary-value" id="total-clients-vus">0</span>
                 </div>
-
-                <div class="col-4 border-end" style="padding: 0 2px;">
-                    <small class="text-muted d-block mb-1" style="font-size: 0.62rem; line-height: 1.1; font-weight: 500;">
-                        <i class="bi bi-check2-circle text-primary me-1"></i>Clients Encaissés
+                <div class="col-6 home-kpi-secondary">
+                    <small class="d-block home-kpi-label">
+                        <i class="bi bi-people" aria-hidden="true"></i>Clients actifs
                     </small>
-                    <span class="fw-bold text-dark" id="total-clients-vus" style="font-size: 1.1rem;">0</span>
-                </div>
-
-                <div class="col-4">
-                    <small class="text-muted d-block mb-1" style="font-size: 0.70rem; white-space: nowrap;">
-                        <i class="bi bi-people text-secondary me-1"></i>Clients actifs
-                    </small>
-                    <span class="fw-bold text-primary" id="total-clients-actifs" style="font-size: 1.1rem;">0</span>
+                    <span class="fw-bold home-kpi-secondary-value" id="total-clients-actifs">0</span>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="container mb-4">
-        <div class="input-group shadow-sm border-0" style="border-radius: 15px; overflow: hidden;">
-            <span class="input-group-text bg-white border-0"><i class="bi bi-search text-primary"></i></span>
-            <input type="text" id="omni-search" class="form-control border-0 ps-0 py-3"
-                placeholder="Nom, Tel ou N° Livret..." oninput="rechercheRapide()">
+    <div class="container mb-4 home-search-section">
+        <div class="input-group shadow-sm border-0 home-search-group">
+            <span class="input-group-text bg-white border-0 ps-3"><i class="bi bi-search text-primary" aria-hidden="true"></i></span>
+            <input type="text" id="omni-search" class="form-control border-0 ps-2 py-2"
+                placeholder="Nom, téléphone ou N° de livret" aria-label="Rechercher un client par nom, téléphone ou numéro de livret" oninput="rechercheRapide()">
         </div>
 
         <div id="results-list" class="mt-3">
-            <div class="text-center mt-5 opacity-50">
-                <i class="bi bi-search fs-1 d-block mb-2"></i>
-                <p class="small">Recherchez un client pour commencer</p>
+            <div class="text-center home-empty-state">
+                <div class="home-empty-icon" aria-hidden="true"><i class="bi bi-person-search"></i></div>
+                <p class="home-empty-title">Trouvez un client</p>
+                <p class="home-empty-copy">Recherchez par nom, téléphone ou numéro de livret.</p>
+                <button type="button" class="btn btn-sm home-search-cta" onclick="document.getElementById('omni-search').focus()">
+                    <i class="bi bi-search me-2" aria-hidden="true"></i>Rechercher un client
+                </button>
             </div>
         </div>
     </div>
     <style>
+        .home-menu-button {
+            width: 40px;
+            height: 40px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .home-menu-button i {
+            font-size: 1.55rem;
+            line-height: 1;
+        }
+
+        .home-header-logo {
+            width: 36px;
+            height: 36px;
+            flex: 0 0 36px;
+        }
+
+        .home-brand {
+            margin-left: 6px;
+            font-size: 1.15rem;
+            letter-spacing: 0;
+        }
+
+        .home-kpi-card {
+            overflow: hidden;
+            border-radius: 14px !important;
+        }
+
+        .home-kpi-primary {
+            position: relative;
+            min-height: 92px;
+            padding: 14px 18px;
+            border-left: 4px solid var(--nana-green) !important;
+            color: var(--nana-blue);
+        }
+
+        .home-kpi-label {
+            color: #647276;
+            font-size: 0.78rem;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+
+        .home-kpi-primary .home-kpi-label i {
+            color: var(--nana-green);
+            font-size: 1rem;
+        }
+
+        .home-kpi-value {
+            display: block;
+            margin-top: 5px;
+            color: var(--nana-green);
+            font-size: 1.45rem;
+            line-height: 1.15;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .home-kpi-link {
+            position: absolute;
+            top: 16px;
+            right: 18px;
+            color: var(--nana-blue);
+            opacity: 0.65;
+        }
+
+        .home-kpi-secondary {
+            padding: 12px 8px;
+        }
+
+        .home-kpi-secondary .home-kpi-label {
+            justify-content: center;
+            display: flex !important;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .home-kpi-secondary .home-kpi-label i {
+            color: var(--nana-blue);
+            font-size: 0.9rem;
+        }
+
+        .home-kpi-secondary-value {
+            display: block;
+            margin-top: 4px;
+            color: var(--nana-blue);
+            font-size: 1.2rem;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .home-search-group {
+            min-height: 54px;
+            overflow: hidden;
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        .home-search-group .input-group-text,
+        .home-search-group .form-control {
+            background: #fff;
+        }
+
+        .home-search-group .form-control {
+            min-width: 0;
+            font-size: 1rem;
+        }
+
+        .home-search-group .form-control::placeholder {
+            color: #737d80;
+            opacity: 1;
+        }
+
+        .home-empty-state {
+            padding: 42px 12px 24px;
+        }
+
+        .home-empty-icon {
+            margin-bottom: 12px;
+            color: var(--nana-blue);
+            font-size: 2rem;
+            line-height: 1;
+        }
+
+        .home-empty-title {
+            margin-bottom: 4px;
+            color: var(--nana-blue);
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .home-empty-copy {
+            margin: 0 auto 16px;
+            color: #6d777a;
+            font-size: 0.88rem;
+        }
+
+        .home-search-cta {
+            padding: 9px 14px;
+            border: 0;
+            border-radius: 9px;
+            background: var(--nana-blue);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .home-search-cta:active,
+        .home-search-cta:focus-visible {
+            background: #0e414e;
+            color: #fff;
+        }
+
         .client-card-animate {
             animation: fadeInUp 0.3s ease-out forwards;
         }
