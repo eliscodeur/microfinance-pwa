@@ -264,19 +264,25 @@
          * 3. LOGIQUE MÉTIER & SOUMISSION (FONCTIONS GLOBALES)
          */
 
+        const bonusActionUrls = {
+            approve: @json(route('admin.bonuses.approve-single', ['id' => '__BONUS_ID__'])),
+            reject: @json(route('admin.bonuses.reject-single', ['id' => '__BONUS_ID__'])),
+            bulkApprove: @json(route('admin.bonuses.bulk-approve'))
+        };
+
         // Déclencheur pour les actions individuelles dans le modal
         function executeAction(type, id) {
             const config = {
                 approve: {
                     title: 'Valider ce bonus ?',
                     color: '#198754',
-                    url: `/admin/bonuses/${id}/approve-single`,
+                    url: bonusActionUrls.approve.replace('__BONUS_ID__', encodeURIComponent(id)),
                     icon: 'question'
                 },
                 reject: {
                     title: 'Refuser ce bonus ?',
                     color: '#d33',
-                    url: `/admin/bonuses/reject/${id}`,
+                    url: bonusActionUrls.reject.replace('__BONUS_ID__', encodeURIComponent(id)),
                     icon: 'warning'
                 }
             };
@@ -286,7 +292,7 @@
 
         // Déclencheur pour la validation groupée dans le modal
         function executeBulkApprove(agentId) {
-            confirmAndSubmit('Tout valider et payer ?', '#198754', '/admin/bonuses/bulk-approve', {
+            confirmAndSubmit('Tout valider et payer ?', '#198754', bonusActionUrls.bulkApprove, {
                 agent_id: agentId
             }, 'Cette action validera tous les bonus en attente pour cet agent.', 'question');
         }

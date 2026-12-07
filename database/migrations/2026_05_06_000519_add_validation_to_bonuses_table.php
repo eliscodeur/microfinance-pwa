@@ -16,7 +16,7 @@ return new class extends Migration
         Schema::table('bonuses', function (Blueprint $table) {
             $table->foreignId('cycle_id')->nullable()->after('agent_id')->constrained('cycles')->onDelete('set null');
             $table->boolean('commission_genere')->default(false)->after('motif');
-            $table->foreignId('validated_by')->nullable()->after('admin_id')->references('id')->on('admins');
+            $table->foreignId('validated_by')->nullable()->after('admin_id')->constrained('users')->nullOnDelete();
             $table->timestamp('validated_at')->nullable()->after('validated_by');
             
             // Pour rendre admin_id nullable si ce n'est pas le cas :

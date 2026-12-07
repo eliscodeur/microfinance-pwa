@@ -327,6 +327,7 @@ Route::middleware(['auth', 'role:Admin', 'no-cache'])->prefix('admin')->name('ad
     Route::post('/bonuses/store', [BonusController::class, 'store'])->name('admin.bonuses.store')->middleware('can:commissions.manage');
     Route::post('bonuses/bulk-approve', [BonusController::class, 'bulkApprove'])->name('bonuses.bulk-approve')->middleware('can:commissions.manage');
     Route::post('bonuses/{id}/approve-single', [BonusController::class, 'approveSingle'])->name('bonuses.approve-single')->middleware('can:commissions.manage');
+    Route::post('bonuses/{id}/reject-single', [BonusController::class, 'rejectSingle'])->name('bonuses.reject-single')->middleware('can:commissions.manage');
     Route::get('paiements/historique', [BonusController::class, 'history'])->name('bonuses.history')->middleware('can:commissions.view');
 
     Route::put('/parametres-tarifs', [CategoryTontineController::class, 'updateTarifEpargne'])->name('parametres-tarifs.update')->middleware('can:carnets.update');

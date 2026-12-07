@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreignId('agent_id')->constrained('agents')->onDelete('cascade');
             $table->decimal('montant', 15, 2);
             $table->string('motif');
-            $table->foreignId('admin_id')->constrained('admins')->onDelete('cascade');
+            $table->foreignId('admin_id')->nullable()->constrained('users')->nullOnDelete();
             $table->date('date_attribution');
             $table->timestamps();
         });
