@@ -63,7 +63,7 @@
 </style>
 
 <script type="module">
-    import { db, getAgentDB, appendActivityEvent } from '/js/db-manager.js';
+    import { db, getAgentDB, getCurrentAgentMatricule, appendActivityEvent } from '/js/db-manager.js';
     
     function generateUUID() {
         return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
@@ -73,7 +73,7 @@
     
     const urlParams = new URLSearchParams(window.location.search);
     let carnetId = urlParams.get('carnet_id');
-    const matricule = localStorage.getItem('current_agent_matricule');
+    const matricule = getCurrentAgentMatricule();
     const sessionData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`));
     const agentId = sessionData ? sessionData.id : null;
     let currentClientId = null;

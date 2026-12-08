@@ -5,12 +5,29 @@
 let dbInstance = null;
 let currentInstanceMatricule = null;
 
+export function getCurrentAgentMatricule() {
+    return sessionStorage.getItem("current_agent_matricule");
+}
+
+export function getAgentLastSync(matricule = getCurrentAgentMatricule()) {
+    if (!matricule) return null;
+
+    const key = `last_sync_${matricule}`;
+    const lastSync = localStorage.getItem(key);
+    if (lastSync) return lastSync;
+
+    if (localStorage.getItem("current_agent_matricule") !== matricule) return null;
+
+    const legacyLastSync = localStorage.getItem("last_sync");
+    if (legacyLastSync) localStorage.setItem(key, legacyLastSync);
+    return legacyLastSync;
+}
+
 /**
  * Récupère l'instance Dexie de l'agent actuellement connecté.
  */
 export function getAgentDB(matriculeOverride = null) {
-    const matricule =
-        matriculeOverride || localStorage.getItem("current_agent_matricule");
+    const matricule = matriculeOverride || getCurrentAgentMatricule();
 
     if (!matricule) {
         dbInstance = null;
@@ -92,7 +109,7 @@ function createUuid() {
 
 export async function appendActivityEvent(database, event) {
     const matricule =
-        event.matricule || localStorage.getItem("current_agent_matricule");
+        event.matricule || getCurrentAgentMatricule();
     if (!database || !matricule) {
         throw new Error("Impossible d’enregistrer l’audit sans agent identifié.");
     }
@@ -132,7 +149,7 @@ export async function recordAgentActivity(event, matricule = null) {
     await database.transaction("rw", database.activity_events, async () => {
         record = await appendActivityEvent(database, {
             ...event,
-            matricule: matricule || localStorage.getItem("current_agent_matricule"),
+            matricule: matricule || getCurrentAgentMatricule(),
         });
     });
     return record;

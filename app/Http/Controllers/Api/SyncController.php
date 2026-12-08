@@ -155,12 +155,20 @@ class SyncController extends Controller
 
         $agent = $request->user()?->agent;
 
-        if (
-            ! $agent ||
-            ! $agent->actif ||
-            ! hash_equals((string) $agent->code_agent, (string) $request->matricule) ||
-            ! $agent->can_sync
-        ) {
+        if (! $agent || ! $agent->actif) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Synchronisation interdite ou compte agent non autorisé.',
+            ], 403);
+        }
+        if (! hash_equals((string) $agent->code_agent, (string) $request->matricule)) {
+            return response()->json([
+                'success' => false,
+                'code' => 'account_mismatch',
+                'message' => 'La session serveur ne correspond pas au compte local.',
+            ], 403);
+        }
+        if (! $agent->can_sync) {
             return response()->json([
                 'success' => false,
                 'message' => 'Synchronisation interdite ou compte agent non autorisé.',
@@ -359,6 +367,14 @@ class SyncController extends Controller
         if (! $agent || ! $agent->actif) {
             return response()->json(['status' => 'forbidden'], 403);
         }
+        $matricule = request()->query('matricule');
+        if ($matricule && ! hash_equals((string) $agent->code_agent, (string) $matricule)) {
+            return response()->json([
+                'status' => 'forbidden',
+                'code' => 'account_mismatch',
+                'message' => 'La session serveur ne correspond pas au compte local.',
+            ], 403);
+        }
 
         $batch = SyncBatch::where('sync_uuid', $syncUuid)
             ->where('agent_id', $agent->id)
@@ -385,6 +401,14 @@ class SyncController extends Controller
         $agent = auth()->user()?->agent;
         if (! $agent || ! $agent->actif) {
             return response()->json(['success' => false, 'message' => 'Compte agent non autorisé.'], 403);
+        }
+        $matricule = request()->query('matricule');
+        if ($matricule && ! hash_equals((string) $agent->code_agent, (string) $matricule)) {
+            return response()->json([
+                'success' => false,
+                'code' => 'account_mismatch',
+                'message' => 'La session serveur ne correspond pas au compte local.',
+            ], 403);
         }
 
         $batch = SyncBatch::where('sync_uuid', $syncUuid)

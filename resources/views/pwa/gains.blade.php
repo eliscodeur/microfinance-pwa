@@ -108,7 +108,7 @@
 </div>
 
 <script type="module">
-    import { getAgentDB } from '/js/db-manager.js';
+    import { getAgentDB, getCurrentAgentMatricule, getAgentLastSync } from '/js/db-manager.js';
 
     const reportUrl = "{{ route('pwa.gains.data') }}";
     const monthInput = document.getElementById('commission-month');
@@ -234,7 +234,7 @@
     }
 
     function cacheKey(month) {
-        const matricule = localStorage.getItem('current_agent_matricule') || 'agent';
+        const matricule = getCurrentAgentMatricule() || 'agent';
         return `pwa_commission_report_v1_${matricule}_${month}`;
     }
 
@@ -267,7 +267,7 @@
 
         return {
             month,
-            generated_at: localStorage.getItem('last_sync'),
+            generated_at: getAgentLastSync(),
             salary_recorded: false,
             salary_status: null,
             commission_salary_basis: null,
@@ -290,6 +290,7 @@
         reportStatus.className = 'small text-muted mb-3';
         const url = new URL(reportUrl, window.location.origin);
         url.searchParams.set('month', month);
+        url.searchParams.set('matricule', getCurrentAgentMatricule());
 
         try {
             const response = await fetch(url.toString(), {
@@ -298,6 +299,12 @@
                 headers: { 'Accept': 'application/json' }
             });
             if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+                if (response.status === 403 && response.headers.get('content-type')?.includes('application/json')) {
+                    const serverError = await response.json();
+                    throw new Error(serverError.code === 'account_mismatch'
+                        ? 'La session serveur correspond à un autre compte. Reconnectez-vous avec ce matricule pour actualiser les commissions.'
+                        : serverError.message || 'Le relevé serveur est temporairement indisponible.');
+                }
                 throw new Error(response.status === 401
                     ? 'La session serveur a expiré.'
                     : 'Le relevé serveur est temporairement indisponible.');
@@ -305,6 +312,11 @@
 
             const report = await response.json();
             if (!report.success) throw new Error(report.message || 'Le relevé n’a pas pu être chargé.');
+            const matricule = getCurrentAgentMatricule();
+            const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
+            if (Number(report.agent_id) !== Number(authData?.id)) {
+                throw new Error('La session serveur correspond à un autre compte. Reconnectez-vous avec ce matricule pour actualiser les commissions.');
+            }
             try {
                 localStorage.setItem(cacheKey(month), JSON.stringify(report));
             } catch (storageError) {
@@ -313,9 +325,12 @@
             renderReport(report);
         } catch (error) {
             console.error('Erreur de chargement du relevé de commissions.', error);
+            const failureMessage = error instanceof TypeError || !navigator.onLine
+                ? 'Serveur injoignable. Affichage des dernières données locales.'
+                : error.message;
             const cached = getCachedReport(month);
             if (cached) {
-                renderReport(cached, true, error.message);
+                renderReport(cached, true, failureMessage);
                 return;
             }
 
@@ -323,14 +338,14 @@
                 const offlineReport = await getOfflineReport(month);
                 if (offlineReport) {
                     renderReport(offlineReport, true,
-                        `${error.message} Les commissions en attente sont locales; les totaux du mois et la base salariale nécessitent une connexion.`);
+                        `${failureMessage} Les commissions en attente sont locales; les totaux du mois et la base salariale nécessitent une connexion.`);
                     return;
                 }
             } catch (offlineError) {
                 console.error('Impossible de lire les commissions locales.', offlineError);
             }
 
-            reportStatus.textContent = `${error.message} Aucun relevé local n’est disponible.`;
+            reportStatus.textContent = `${failureMessage} Aucun relevé local n’est disponible.`;
             reportStatus.className = 'small text-danger mb-3';
         }
     }

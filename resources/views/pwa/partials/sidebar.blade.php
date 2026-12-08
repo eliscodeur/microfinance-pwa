@@ -110,7 +110,7 @@
 <script>
     // --- 1. SÉCURITÉ DE SESSION ET INITIALISATION (ANTI-CLIGNOTEMENT AUTOMATIQUE) ---
     (function() {
-        const sessionActive = localStorage.getItem('session_active');
+        const sessionActive = sessionStorage.getItem('session_active');
         
         if (sessionActive !== 'true') {
             document.documentElement.style.display = 'none'; 
@@ -118,7 +118,7 @@
             return;
         }
 
-        const matricule = localStorage.getItem('current_agent_matricule'); 
+        const matricule = sessionStorage.getItem('current_agent_matricule');
         const auth = "auth_v1_" + matricule;
         const authAgent = JSON.parse(localStorage.getItem(auth));
         
@@ -157,7 +157,7 @@
         }
 
         // Redirection forcée si une synchronisation terrain a été coupée en plein vol
-        const pendingSync = localStorage.getItem('pending_sync_job');
+        const pendingSync = localStorage.getItem(`pending_sync_job_${matricule}`);
         if (pendingSync && window.location.pathname !== "{{ route('pwa.sync', [], false) }}") {
             window.location.replace("{{ route('pwa.sync') }}?resume=1");
         }
@@ -196,8 +196,9 @@
             reverseButtons: true 
         }).then((result) => {
             if (result.isConfirmed) {
-                localStorage.setItem('session_active', 'false');
-                localStorage.removeItem('current_agent_matricule');
+                sessionStorage.setItem('session_active', 'false');
+                sessionStorage.removeItem('current_agent_matricule');
+                sessionStorage.removeItem('pwa_auth_mode');
                 sessionStorage.clear();
                 window.location.replace("{{ route('pwa.login') }}");
             }

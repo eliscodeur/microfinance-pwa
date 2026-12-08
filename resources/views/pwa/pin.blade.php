@@ -61,14 +61,14 @@
 </div>
 
 <script type="module">
-    import { getAgentDB } from '/js/db-manager.js';
+    import { getAgentDB, getCurrentAgentMatricule } from '/js/db-manager.js';
 
     // Rendre la fonction accessible globalement
     window.validerChangementPIN = async () => {
         const oldPin = document.getElementById('old-pin').value;
         const newPin = document.getElementById('new-pin').value;
         const confirmPin = document.getElementById('confirm-pin').value;
-        const matricule = localStorage.getItem('current_agent_matricule');
+        const matricule = getCurrentAgentMatricule();
         const PIN_SALT = "NANA_SYSTEM_SECURE_2026";
 
         const notifierErreur = (message) => {

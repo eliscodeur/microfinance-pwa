@@ -141,7 +141,7 @@
     <script>
         // --- GESTION DE LA SESSION ET PHOTOS ---
         (function() {
-            const sessionActive = localStorage.getItem('session_active');
+            const sessionActive = sessionStorage.getItem('session_active');
             const styleBlock = document.createElement('style');
             styleBlock.innerHTML = 'html { display: none !important; }';
             document.head.appendChild(styleBlock);
@@ -151,7 +151,7 @@
                 return;
             }
             styleBlock.remove();
-            const matricule = localStorage.getItem('current_agent_matricule');
+            const matricule = sessionStorage.getItem('current_agent_matricule');
             const auth = "auth_v1_" + matricule;
             const authAgent = JSON.parse(localStorage.getItem(auth) || 'null');
             if (!authAgent) {
@@ -189,8 +189,7 @@
             }
 
             // Redirection si synchro interrompue
-            const pendingSync = localStorage.getItem(`pending_sync_job_${matricule}`) ||
-                localStorage.getItem('pending_sync_job');
+            const pendingSync = localStorage.getItem(`pending_sync_job_${matricule}`);
             if (pendingSync && window.location.pathname !== "{{ route('pwa.sync', [], false) }}") {
                 window.location.replace("{{ route('pwa.sync') }}?resume=1");
             }
@@ -214,7 +213,7 @@
                 reverseButtons: true
             }).then(async (result) => {
                 if (result.isConfirmed) {
-                    const matricule = localStorage.getItem('current_agent_matricule');
+                    const matricule = sessionStorage.getItem('current_agent_matricule');
                     try {
                         if (window.recordPwaActivity) {
                             await window.recordPwaActivity({
@@ -225,7 +224,9 @@
                     } catch (error) {
                         console.error('Échec de journalisation de la déconnexion locale.', error);
                     }
-                    localStorage.setItem('session_active', 'false');
+                    sessionStorage.setItem('session_active', 'false');
+                    sessionStorage.removeItem('current_agent_matricule');
+                    sessionStorage.removeItem('pwa_auth_mode');
                     sessionStorage.clear();
                     window.location.replace("{{ route('pwa.login') }}");
                 }
@@ -234,8 +235,8 @@
 
         // Fonction de vérification stricte
         async function verifierStatutAgentForce() {
-            const matricule = localStorage.getItem('current_agent_matricule'); // Ou ta clé habituelle
-            if (!matricule) return;
+            const matricule = sessionStorage.getItem('current_agent_matricule');
+            if (!matricule || sessionStorage.getItem('pwa_auth_mode') !== 'server') return;
 
             try {
                 // On appelle ta route protégée par le middleware
@@ -251,9 +252,9 @@
                 const data = await response.json();
 
                 if (data.actif === false) {
-                    const currentMatricule = localStorage.getItem("current_agent_matricule");
+                    const currentMatricule = sessionStorage.getItem("current_agent_matricule");
                     localStorage.setItem(`pwa_account_revoked_${currentMatricule}`, 'true');
-                    localStorage.setItem("session_active", "false");
+                    sessionStorage.setItem("session_active", "false");
                     if (window.recordPwaActivity) {
                         await window.recordPwaActivity({
                             event: 'agent_session_denied',
@@ -318,10 +319,10 @@
         let sessionLockInProgress = false;
 
         async function checkSession() {
-            if (localStorage.getItem('session_active') !== 'true' || sessionLockInProgress) return;
-            const lastActivity = localStorage.getItem('lastActivity');
+            if (sessionStorage.getItem('session_active') !== 'true' || sessionLockInProgress) return;
+            const lastActivity = sessionStorage.getItem('lastActivity');
             const now = Date.now();
-            const matricule = localStorage.getItem('current_agent_matricule');
+            const matricule = sessionStorage.getItem('current_agent_matricule');
             let authData = null;
             try {
                 authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
@@ -330,7 +331,7 @@
             }
             let offlineAccessUntil = Date.parse(authData?.offline_access_until || '');
             if (!Number.isFinite(offlineAccessUntil)) {
-                const lastSyncAt = Date.parse(localStorage.getItem('last_sync') || '');
+                const lastSyncAt = Date.parse(localStorage.getItem(`last_sync_${matricule}`) || '');
                 if (Number.isFinite(lastSyncAt) && now >= lastSyncAt &&
                     now - lastSyncAt <= 7 * 24 * 60 * 60 * 1000) {
                     offlineAccessUntil = lastSyncAt + 7 * 24 * 60 * 60 * 1000;
@@ -341,14 +342,14 @@
             if (!Number.isFinite(offlineAccessUntil) || now > offlineAccessUntil ||
                 (Number.isFinite(lastSeenAt) && now + 5 * 60 * 1000 < lastSeenAt)) {
                 sessionLockInProgress = true;
-                localStorage.setItem('session_active', 'false');
+                sessionStorage.setItem('session_active', 'false');
                 window.location.replace("{{ route('pwa.login', ['return' => request()->fullUrl()]) }}");
                 return;
             }
 
             if (lastActivity && now - Number(lastActivity) > SESSION_TIMEOUT) {
                 sessionLockInProgress = true;
-                localStorage.setItem('session_active', 'false');
+                sessionStorage.setItem('session_active', 'false');
                 // try {
                 //     if (window.recordPwaActivity) {
                 //         await window.recordPwaActivity({
@@ -365,18 +366,18 @@
 
         // Vérifier à chaque clic sur l'application
         document.addEventListener('click', () => {
-            if (localStorage.getItem('session_active') === 'true') {
-                localStorage.setItem('lastActivity', String(Date.now()));
+            if (sessionStorage.getItem('session_active') === 'true') {
+                sessionStorage.setItem('lastActivity', String(Date.now()));
             }
         });
         document.addEventListener('keydown', () => {
-            if (localStorage.getItem('session_active') === 'true') {
-                localStorage.setItem('lastActivity', String(Date.now()));
+            if (sessionStorage.getItem('session_active') === 'true') {
+                sessionStorage.setItem('lastActivity', String(Date.now()));
             }
         });
         document.addEventListener('touchstart', () => {
-            if (localStorage.getItem('session_active') === 'true') {
-                localStorage.setItem('lastActivity', String(Date.now()));
+            if (sessionStorage.getItem('session_active') === 'true') {
+                sessionStorage.setItem('lastActivity', String(Date.now()));
             }
         }, { passive: true });
 

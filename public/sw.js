@@ -1,4 +1,4 @@
-const CACHE_NAME = "tontine-cache-v21";
+const CACHE_NAME = "tontine-cache-v22";
 self.skipWaiting();
 
 // 1. Uniquement le strict minimum public au démarrage

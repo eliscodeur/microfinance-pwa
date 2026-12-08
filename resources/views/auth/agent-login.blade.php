@@ -163,6 +163,9 @@
                         <button type="button" id="btn-local-unlock" class="btn btn-outline-success w-100 mt-3 d-none">
                             <i class="bi bi-shield-lock me-2"></i>Déverrouiller avec mon PIN local
                         </button>
+                        <button type="button" id="btn-server-login" class="btn btn-link w-100 mt-2 d-none">
+                            Se connecter au serveur pour synchroniser
+                        </button>
                     </form>
                 </div>
 
@@ -229,8 +232,8 @@
 
 <script type="module">
     import {
-        getAgentDB,
-        recordAgentActivity
+        recordAgentActivity,
+        getAgentLastSync
     } from '/js/db-manager.js';
 
     // Sel de sécurité pour le hachage
@@ -281,8 +284,10 @@
     const loginForm = document.getElementById('pwa-login-form');
     const matriculeInput = document.getElementById('username');
     const localUnlockButton = document.getElementById('btn-local-unlock');
+    const serverLoginButton = document.getElementById('btn-server-login');
     const passwordInput = document.getElementById('password');
     const forceServerLogin = new URLSearchParams(window.location.search).get('mode') === 'server';
+    let serverLoginRequested = false;
     const readLocalAuth = (matricule) => {
         const storedAuth = localStorage.getItem(`auth_v1_${matricule}`);
         if (!storedAuth) return null;
@@ -293,10 +298,10 @@
             return null;
         }
     };
-    const getOfflineAccessExpiry = (localAuth) => {
+    const getOfflineAccessExpiry = (localAuth, matricule) => {
         let expiresAt = Date.parse(localAuth?.offline_access_until || '');
         if (!Number.isFinite(expiresAt)) {
-            const lastSyncAt = Date.parse(localStorage.getItem('last_sync') || '');
+            const lastSyncAt = Date.parse(getAgentLastSync(matricule) || '');
             const now = Date.now();
             if (Number.isFinite(lastSyncAt) && now >= lastSyncAt && now - lastSyncAt <= 7 * 24 * 60 * 60 * 1000) {
                 expiresAt = lastSyncAt + 7 * 24 * 60 * 60 * 1000;
@@ -325,18 +330,21 @@
         return fallback;
     };
     const refreshLoginModeMessage = () => {
-        const localAuth = readLocalAuth(matriculeInput.value.trim());
+        const matricule = matriculeInput.value.trim();
+        const localAuth = readLocalAuth(matricule);
         const hasValidLocalAccess = localAuth?.pin_hash &&
-            Date.now() <= getOfflineAccessExpiry(localAuth);
+            Date.now() <= getOfflineAccessExpiry(localAuth, matricule);
         const passwordLabel = document.getElementById('password-label');
         const modeMessage = document.getElementById('login-mode-message');
 
-        if (forceServerLogin) {
+        if (serverLoginRequested) {
             passwordLabel.textContent = 'Mot de passe serveur';
-            modeMessage.textContent = 'Reconnectez-vous au serveur pour reprendre la synchronisation. Vos données locales sont conservées.';
+            modeMessage.textContent = 'Connexion au serveur sélectionnée. Vos données locales restent disponibles.';
         } else if (hasValidLocalAccess) {
             passwordLabel.textContent = 'PIN local';
-            modeMessage.textContent = 'Utilisez votre PIN local. L’autorisation locale reste valable jusqu’à son expiration.';
+            modeMessage.textContent = forceServerLogin
+                ? 'Accès local prioritaire : votre PIN fonctionne même sans réseau. La connexion serveur est disponible séparément pour synchroniser.'
+                : 'Utilisez votre PIN local. L’accès fonctionne que le réseau soit disponible ou non.';
         } else {
             passwordLabel.textContent = 'Mot de passe serveur';
             modeMessage.textContent = localAuth?.pin_hash
@@ -348,12 +356,36 @@
         const matricule = matriculeInput.value.trim();
         const localAuth = readLocalAuth(matricule);
         const hasValidLocalAccess = localAuth?.pin_hash &&
-            Date.now() <= getOfflineAccessExpiry(localAuth);
-        localUnlockButton.classList.toggle('d-none', forceServerLogin || !hasValidLocalAccess);
+            Date.now() <= getOfflineAccessExpiry(localAuth, matricule);
+        localUnlockButton.classList.toggle('d-none', !hasValidLocalAccess);
+        serverLoginButton.classList.toggle('d-none', !hasValidLocalAccess);
+        const submitText = document.getElementById('btn-text');
+        if (submitText) {
+            submitText.textContent = serverLoginRequested
+                ? 'Se connecter au serveur'
+                : hasValidLocalAccess
+                    ? 'Déverrouiller avec mon PIN local'
+                    : 'Se connecter';
+        }
+        serverLoginButton.textContent = serverLoginRequested
+            ? 'Revenir à la connexion locale'
+            : 'Se connecter au serveur pour synchroniser';
         refreshLoginModeMessage();
     };
-    matriculeInput.addEventListener('input', refreshLocalUnlockButton);
+    matriculeInput.addEventListener('input', () => {
+        serverLoginRequested = false;
+        refreshLocalUnlockButton();
+    });
+    const rememberedMatricule = sessionStorage.getItem('current_agent_matricule');
+    if (rememberedMatricule) matriculeInput.value = rememberedMatricule;
     refreshLocalUnlockButton();
+
+    serverLoginButton.addEventListener('click', () => {
+        serverLoginRequested = !serverLoginRequested;
+        passwordInput.value = '';
+        refreshLocalUnlockButton();
+        passwordInput.focus();
+    });
 
     localUnlockButton.addEventListener('click', async () => {
         const matricule = matriculeInput.value.trim();
@@ -417,8 +449,8 @@
                 localAuth = readLocalAuth(elements.matricule);
 
                 const localAccessValid = localAuth?.pin_hash &&
-                    Date.now() <= getOfflineAccessExpiry(localAuth);
-                if (!forceServerLogin && localAccessValid) {
+                    Date.now() <= getOfflineAccessExpiry(localAuth, elements.matricule);
+                if (!serverLoginRequested && localAccessValid) {
                     localAttempted = true;
                     await ouvrirSessionLocale(elements, localAuth, setUIState);
                     return;
@@ -553,7 +585,7 @@
                 }
 
             } catch (error) {
-                if (!forceServerLogin && !localAttempted && localAuth?.pin_hash &&
+                if (!serverLoginRequested && !localAttempted && localAuth?.pin_hash &&
                     (!serverStatus || serverStatus >= 500)) {
                     try {
                         localAttempted = true;
@@ -582,7 +614,7 @@
         }
         let expiresAt = Date.parse(localAuth.offline_access_until || '');
         if (!Number.isFinite(expiresAt)) {
-            const lastSyncAt = Date.parse(localStorage.getItem('last_sync') || '');
+            const lastSyncAt = Date.parse(getAgentLastSync(elements.matricule) || '');
             if (Number.isFinite(lastSyncAt) && now >= lastSyncAt && now - lastSyncAt <= 7 * 24 * 60 * 60 * 1000) {
                 expiresAt = lastSyncAt + 7 * 24 * 60 * 60 * 1000;
                 localAuth.offline_access_until = new Date(expiresAt).toISOString();
@@ -630,15 +662,15 @@
         localStorage.removeItem(attemptKey);
         localAuth.offline_last_seen_at = new Date(now).toISOString();
         localStorage.setItem(`auth_v1_${elements.matricule}`, JSON.stringify(localAuth));
-        localStorage.setItem('current_agent_matricule', elements.matricule);
-        localStorage.setItem('pwa_auth_mode', 'local');
+        sessionStorage.setItem('current_agent_matricule', elements.matricule);
+        sessionStorage.setItem('pwa_auth_mode', 'local');
         await recordAgentActivity({
             event: 'agent_session_opened',
             connectivity: navigator.onLine ? 'online' : 'offline',
             payload: { auth_mode: 'local_pin' }
         }, elements.matricule);
-        localStorage.setItem('session_active', 'true');
-        localStorage.setItem('lastActivity', String(now));
+        sessionStorage.setItem('session_active', 'true');
+        sessionStorage.setItem('lastActivity', String(now));
         setUIState(true, "Accès autorisé...");
         window.location.href = getLoginSuccessTarget('/pwa/dashboard');
     }
@@ -700,16 +732,16 @@
         }
 
         localStorage.setItem(agentKey, JSON.stringify(authObj));
-        localStorage.setItem('current_agent_matricule', matricule);
-        localStorage.setItem('pwa_auth_mode', 'server');
+        sessionStorage.setItem('current_agent_matricule', matricule);
+        sessionStorage.setItem('pwa_auth_mode', 'server');
         setUIState(true, "Journalisation de la connexion...");
         await recordAgentActivity({
             event: 'agent_session_opened',
             connectivity: 'online',
             payload: { auth_mode: 'server_password' }
         }, matricule);
-        localStorage.setItem('session_active', 'true');
-        localStorage.setItem('lastActivity', String(Date.now()));
+        sessionStorage.setItem('session_active', 'true');
+        sessionStorage.setItem('lastActivity', String(Date.now()));
 
         if (token) {
             localStorage.setItem('auth_token', token);

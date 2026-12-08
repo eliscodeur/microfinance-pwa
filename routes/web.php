@@ -370,15 +370,26 @@ Route::get('/api/sync-batches/partial', function (Request $request) {
 
 // 1. ROUTE PUBLIQUE : Indispensable pour que le shell se charge hors-connexion
 Route::get('/pwa/pointage-shell', [PwaController::class, 'pointageShell'])->name('pwa.shell');
-// 2. GROUPE PROTEGE
-Route::middleware(['auth', 'role:Agent'])->prefix('pwa')->name('pwa.')->group(function () {
+// Les pages PWA sont des shells locaux. Les données et actions serveur restent protégées ci-dessous.
+Route::prefix('pwa')->name('pwa.')->group(function () {
     Route::get('/dashboard', [PwaController::class, 'index'])->name('index');
     Route::get('/carnet', [PwaController::class, 'showCarnets'])->name('carnets');
     Route::get('/clients', [PwaController::class, 'clients'])->name('clients');
     Route::get('/cycles-liste', [PwaController::class, 'cyclesList'])->name('cycles-list');
     Route::get('/collectes-liste', [PwaController::class, 'collectesList'])->name('collectes-list');
-    Route::get('/get-initial-data', [PwaController::class, 'getInitialData'])->name('initial-data');
     Route::get('/sync', [PwaController::class, 'showSyncPage'])->name('sync');
+    Route::get('/security-pin', [PwaController::class, 'showSecurityPin'])->name('pin');
+    Route::get('/gains', function () {
+        return view('pwa/gains');
+    })->name('gains');
+    Route::get('/stats', function () {
+        return view('pwa/stats');
+    })->name('stats');
+});
+
+// 2. ROUTES SERVEUR PROTEGEES
+Route::middleware(['auth', 'role:Agent'])->prefix('pwa')->name('pwa.')->group(function () {
+    Route::get('/get-initial-data', [PwaController::class, 'getInitialData'])->name('initial-data');
     Route::post('/update-pin-hash-setup', [PwaController::class, 'updatePinHash'])->name('pin.update');
     Route::post('/activity-events', [AgentActivityController::class, 'store'])
         ->name('activity-events')
@@ -395,15 +406,8 @@ Route::middleware(['auth', 'role:Agent'])->prefix('pwa')->name('pwa.')->group(fu
         ->middleware('throttle:sync');
     Route::get('/check-sync-permission', [PwaController::class, 'checkPermission'])->name('check-sync-permission');
     Route::get('/gains/rapport', [PwaController::class, 'gainsData'])->name('gains.data');
-    Route::get('/gains', function () {
-        return view('pwa/gains');
-    })->name('gains');
-    Route::get('/stats', function () {
-        return view('pwa/stats');
-    })->name('stats');
     Route::get('/nouveau-carnet/{client_id}', [CarnetController::class, 'agentCreate'])->name('carnets.create');
     Route::post('/store-carnet', [CarnetController::class, 'store'])->name('carnets.store');
-    Route::get('/security-pin', [PwaController::class, 'showSecurityPin'])->name('pin');
     Route::get('/check-status/{matricule}', [PwaController::class, 'checkAgentStatus']);
 
 });

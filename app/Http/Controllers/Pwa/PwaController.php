@@ -24,9 +24,7 @@ class PwaController extends Controller
     {
         return response()
             ->view('pwa.index')
-            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
-            ->header('Pragma', 'no-cache')
-            ->header('Expires', '0');
+            ->header('Cache-Control', 'no-cache, must-revalidate');
     }
 
     // Affiche la page de collecte
@@ -44,7 +42,7 @@ class PwaController extends Controller
     }
 
     // API de synchronisation initiale
-    public function getInitialData()
+    public function getInitialData(Request $request)
     {
         try {
             /** @var \App\Models\User $user */
@@ -53,6 +51,14 @@ class PwaController extends Controller
 
             if (! $agent) {
                 return response()->json(['error' => 'Profil agent non trouvé'], 404);
+            }
+            $requestedMatricule = $request->query('matricule');
+            if ($requestedMatricule && ! hash_equals((string) $agent->code_agent, (string) $requestedMatricule)) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'account_mismatch',
+                    'message' => 'La session serveur ne correspond pas au compte local.',
+                ], 403);
             }
             if (! $agent->actif) {
                 return response()->json(['error' => 'Compte agent désactivé'], 403);
@@ -295,9 +301,7 @@ class PwaController extends Controller
                 'carnetId' => null,
                 'carnet'   => null,
             ])
-            ->header('Cache-Control', 'no-cache, no-store, must-revalidate')
-            ->header('Pragma', 'no-cache')
-            ->header('Expires', '0');
+            ->header('Cache-Control', 'no-cache, must-revalidate');
     }
 
     public function showSyncPage()
@@ -309,9 +313,18 @@ class PwaController extends Controller
     {
         $validated = $request->validate([
             'month' => ['nullable', 'date_format:Y-m'],
+            'matricule' => ['nullable', 'string', 'max:64'],
         ]);
 
         $agent = $request->user()?->agent;
+        $requestedMatricule = $validated['matricule'] ?? null;
+        if ($agent && $requestedMatricule && ! hash_equals((string) $agent->code_agent, $requestedMatricule)) {
+            return response()->json([
+                'success' => false,
+                'code' => 'account_mismatch',
+                'message' => 'La session serveur ne correspond pas au compte local.',
+            ], 403);
+        }
         if (! $agent || ! $agent->actif) {
             return response()->json([
                 'success' => false,
@@ -411,6 +424,7 @@ class PwaController extends Controller
 
         return response()->json([
             'success' => true,
+            'agent_id' => $agent->id,
             'month' => $month,
             'generated_at' => now()->toIso8601String(),
             'salary_recorded' => (bool) $salaryIsFinal,
@@ -456,7 +470,11 @@ class PwaController extends Controller
         $matricule = $request->query('matricule');
 
         if (! $agent || ! hash_equals((string) $agent->code_agent, (string) $matricule)) {
-            return response()->json(['can_sync' => false, 'message' => 'Accès refusé.'], 403);
+            return response()->json([
+                'can_sync' => false,
+                'code' => 'account_mismatch',
+                'message' => 'La session serveur ne correspond pas au compte local.',
+            ], 403);
         }
 
         return response()->json(['can_sync' => (bool) $agent->can_sync]);

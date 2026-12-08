@@ -261,7 +261,8 @@
     <script type="module">
         import {
             db,
-            getAgentDB
+            getAgentDB,
+            getCurrentAgentMatricule
         } from '/js/db-manager.js';
 
         try {
@@ -270,14 +271,14 @@
             const database = getAgentDB();
             if (!database) {
                 window.location.replace("{{ route('pwa.login') }}");
+                throw new Error("Aucun agent local n’est sélectionné.");
             }
 
             if (!database.isOpen()) await database.open();
 
             const clientCount = await database.clients.count();;
-            const hasLastSync = localStorage.getItem('last_sync');
 
-            if (clientCount === 0 || !hasLastSync) {
+            if (clientCount === 0) {
                 window.location.replace("{{ route('pwa.sync') }}?init=1");
             }
 
@@ -285,7 +286,9 @@
         } catch (err) {
             console.error("Erreur au chargement de l'index:", err);
             // Si la base est corrompue, on redirige vers la synchro pour réparer
-            window.location.replace("{{ route('pwa.sync') }}?init=1");
+            if (getCurrentAgentMatricule()) {
+                window.location.replace("{{ route('pwa.sync') }}?init=1");
+            }
         }
         // 1. STATS DU JOUR (Filtrage intelligent)
         async function rafraichirStatsInterface() {

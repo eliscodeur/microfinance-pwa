@@ -77,33 +77,7 @@
                 <h6 class="text-uppercase text-muted fw-bold mb-3" style="font-size: 0.75rem; letter-spacing: 1px;">Derniers
                     envois</h6>
                 <div id="sync-batches-container">
-                    @forelse(auth()->user()->agent->syncBatches()->latest()->take(5)->get() as $batch)
-                        <div class="d-flex align-items-center bg-white p-3 rounded-3 shadow-sm mb-2">
-                            @if ($batch->status === 'approved')
-                                <i class="bi bi-check-circle-fill text-success fs-5 me-3"></i>
-                            @elseif($batch->status === 'rejected')
-                                <i class="bi bi-x-circle-fill text-danger fs-5 me-3"></i>
-                            @else
-                                <i class="bi bi-clock-history text-warning fs-5 me-3"></i>
-                            @endif
-                            <div class="flex-grow-1">
-                                <small class="text-muted d-block">{{ $batch->created_at->format('d/m/Y H:i') }}</small>
-                                <span class="small text-dark fw-medium">
-                                    {{ $batch->nb_collectes }} collectes -
-                                    {{ number_format($batch->total_montant, 0, ',', ' ') }} FCFA
-                                </span>
-                            </div>
-                            @if ($batch->status === 'approved')
-                                <span class="badge rounded-pill bg-success-subtle text-success">Validé</span>
-                            @elseif($batch->status === 'rejected')
-                                <span class="badge rounded-pill bg-danger-subtle text-danger">Rejeté</span>
-                            @else
-                                <span class="badge rounded-pill bg-warning-subtle text-warning">En attente</span>
-                            @endif
-                        </div>
-                    @empty
-                        <div class="text-center py-3 text-muted small">Aucun historique récent.</div>
-                    @endforelse
+                    <div class="text-center py-3 text-muted small">Chargement de l’historique local…</div>
                 </div>
             </div>
         </div>
@@ -265,10 +239,11 @@
             populateDatabase,
             DBManager,
             db,
-            recordAgentActivity
+            recordAgentActivity,
+            getCurrentAgentMatricule
         } from '/js/db-manager.js';
 
-        const getMatricule = () => localStorage.getItem('current_agent_matricule');
+        const getMatricule = getCurrentAgentMatricule;
         const getSyncKey = () => `pending_sync_job_${getMatricule()}`;
         const POLL_DELAY_MS = 8000;
 
@@ -288,7 +263,7 @@
 
         async function afficherErreurSynchronisation(error, title = 'Synchronisation impossible') {
             const message = error?.message || 'Vérifiez votre connexion puis réessayez.';
-            const needsServerLogin = /session serveur expirée|reconnectez-vous en ligne/i.test(message);
+            const needsServerLogin = /session serveur expirée|session serveur ne correspond|reconnectez-vous en ligne/i.test(message);
             const result = await Swal.fire({
                 icon: 'warning',
                 title,
@@ -313,6 +288,7 @@
                 if (database && !database.isOpen()) await database.open();
 
                 await window.rafraichirResumeSync();
+                await renderSyncBatches();
                 const matricule = getMatricule();
                 const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
                 const offlineMessage = document.getElementById('offline-access-message');
@@ -469,6 +445,13 @@
                     throw new Error('Session serveur expirée. Connectez-vous en ligne pour synchroniser.');
                 }
                 if (!authRes.ok) {
+                    if (authRes.headers.get('content-type')?.includes('application/json')) {
+                        const authError = await authRes.json();
+                        if (authError.code === 'account_mismatch') {
+                            throw new Error('La session serveur ne correspond pas au compte local. Reconnectez-vous avec ce matricule pour synchroniser.');
+                        }
+                        throw new Error(authError.message || "Erreur de communication avec le serveur.");
+                    }
                     throw new Error("Erreur de communication avec le serveur.");
                 }
                 if (!authRes.headers.get('content-type')?.includes('application/json')) {
@@ -642,6 +625,9 @@
 
                 // SI LE SERVEUR RENVOIE UNE ERREUR (ex: 422 Conflit / Dépassement)
                 if (!response.ok) {
+                    if (result.code === 'account_mismatch') {
+                        throw new Error('La session serveur ne correspond pas au compte local. Reconnectez-vous avec ce matricule pour synchroniser.');
+                    }
                     // On extrait le message clair renvoyé par le serveur
                     throw new Error(result.message || "Erreur lors de la synchronisation.");
                 }
@@ -709,7 +695,7 @@
                     uuid);
 
                     try {
-                        const res = await fetch(`${url}?nocache=${Date.now()}`, {
+                        const res = await fetch(`${url}?matricule=${encodeURIComponent(getMatricule())}&nocache=${Date.now()}`, {
                             method: 'GET',
                             credentials: 'same-origin',
                             headers: {
@@ -739,6 +725,12 @@
                         if (!res.ok) {
                             if ([403, 404].includes(res.status)) {
                                 const errorData = await res.json();
+                                if (errorData.code === 'account_mismatch') {
+                                    await afficherErreurSynchronisation(new Error(
+                                        'La session serveur ne correspond pas au compte local. Reconnectez-vous avec ce matricule pour reprendre le suivi.'
+                                    ), 'Suivi interrompu');
+                                    return;
+                                }
                                 Swal.fire(
                                     'Suivi interrompu',
                                     errorData.message || 'Le serveur ne permet plus de suivre cette synchronisation. Les données locales sont conservées.',
@@ -805,6 +797,9 @@
                     authData.offline_last_seen_at = serverData.data.server_time;
                     localStorage.setItem(`auth_v1_${matricule}`, JSON.stringify(authData));
                 }
+                if (serverData.data.server_time) {
+                    localStorage.setItem(`last_sync_${matricule}`, serverData.data.server_time);
+                }
 
                 clearPendingSyncJob();
                 let auditPending = false;
@@ -862,12 +857,30 @@
         }
 
         function savePendingSyncJob(batch) {
-            localStorage.setItem(getSyncKey(), JSON.stringify(batch));
+            localStorage.setItem(getSyncKey(), JSON.stringify({
+                ...batch,
+                matricule: getMatricule()
+            }));
         }
 
         function getPendingSyncJob() {
-            const data = localStorage.getItem(getSyncKey());
-            return data ? JSON.parse(data) : null;
+            const key = getSyncKey();
+            const data = localStorage.getItem(key);
+            if (data) return JSON.parse(data);
+
+            const legacyData = localStorage.getItem('pending_sync_job');
+            if (!legacyData) return null;
+
+            const legacyJob = JSON.parse(legacyData);
+            const matricule = getMatricule();
+            const belongsToCurrentAgent = legacyJob.matricule === matricule ||
+                String(legacyJob.sync_uuid || '').startsWith(`sync-${matricule}-`);
+            if (!belongsToCurrentAgent) return null;
+
+            const migratedJob = { ...legacyJob, matricule };
+            localStorage.setItem(key, JSON.stringify(migratedJob));
+            localStorage.removeItem('pending_sync_job');
+            return migratedJob;
         }
 
         function clearPendingSyncJob() {
@@ -949,7 +962,7 @@
                     authData.offline_access_until = result.offline_access_until;
                     authData.offline_last_seen_at = result.server_time;
                     localStorage.setItem(`auth_v1_${matricule}`, JSON.stringify(authData));
-                    localStorage.setItem('last_sync', result.server_time);
+                    localStorage.setItem(`last_sync_${matricule}`, result.server_time);
                 }
             }
 
@@ -959,6 +972,7 @@
         async function initialiserDonneesSiVide() {
             try {
                 const database = getAgentDB();
+                if (!database) return;
                 await database.open();
                 const clientCount = await database.clients.count();
 
@@ -973,7 +987,8 @@
                     }
                 });
 
-                const res = await fetch("{{ route('pwa.initial-data') }}?t=" + Date.now());
+                const matricule = getMatricule();
+                const res = await fetch(`{{ route('pwa.initial-data') }}?matricule=${encodeURIComponent(matricule)}&t=${Date.now()}`);
                 if (isLoginRedirect(res)) {
                     await afficherErreurSynchronisation(new Error(
                         'Session serveur expirée. Reconnectez-vous en ligne pour charger les données initiales.'
@@ -983,7 +998,16 @@
                 if (res.status === 401) {
                     throw new Error('Session serveur expirée. Reconnectez-vous en ligne pour charger les données initiales.');
                 }
-                if (!res.ok) throw new Error("Session expirée");
+                if (!res.ok) {
+                    if (res.headers.get('content-type')?.includes('application/json')) {
+                        const serverError = await res.json();
+                        if (serverError.code === 'account_mismatch') {
+                            throw new Error('La session serveur ne correspond pas au compte local. Reconnectez-vous avec ce matricule pour charger ses données.');
+                        }
+                        throw new Error(serverError.message || 'Les données initiales n’ont pas pu être chargées.');
+                    }
+                    throw new Error("Session expirée");
+                }
                 if (!res.headers.get('content-type')?.includes('application/json')) {
                     throw new Error("Réponse serveur invalide. Connectez-vous en ligne puis réessayez.");
                 }
@@ -997,8 +1021,12 @@
                 const payload = result.data || result;
 
                 // Enregistrement Agent
-                const matricule = getMatricule();
                 const authData = JSON.parse(localStorage.getItem(`auth_v1_${matricule}`) || 'null');
+                if (!authData || !payload.agent ||
+                    Number(payload.agent.id) !== Number(authData.id) ||
+                    String(payload.agent.matricule).toUpperCase() !== String(matricule).toUpperCase()) {
+                    throw new Error('La session serveur ne correspond pas au compte local. Reconnectez-vous avec ce matricule pour charger ses données.');
+                }
                 if (authData && payload.agent) {
                     await database.agents.put({
                         id: Number(payload.agent.id),
@@ -1018,7 +1046,7 @@
                     authData.offline_last_seen_at = result.server_time;
                     localStorage.setItem(`auth_v1_${matricule}`, JSON.stringify(authData));
                 }
-                localStorage.setItem('last_sync', result.server_time || new Date().toISOString());
+                localStorage.setItem(`last_sync_${matricule}`, result.server_time || new Date().toISOString());
                 window.location.replace("{{ route('pwa.index') }}");
 
             } catch (e) {
@@ -1043,8 +1071,9 @@
             const job = getPendingSyncJob();
             if (job) {
                 try {
-                    let response = await fetch(`{{ route('pwa.sync-batches.cancel', ['syncUuid' => ':uuid']) }}`.replace(':uuid', job
-                        .sync_uuid), {
+                    const cancelUrl = `{{ route('pwa.sync-batches.cancel', ['syncUuid' => ':uuid']) }}`.replace(':uuid', job.sync_uuid);
+                    const cancelUrlForAgent = `${cancelUrl}?matricule=${encodeURIComponent(getMatricule())}`;
+                    let response = await fetch(cancelUrlForAgent, {
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: {
@@ -1063,8 +1092,7 @@
                         const tokenData = await tokenResponse.json();
                         const csrfMeta = document.querySelector('meta[name="csrf-token"]');
                         if (csrfMeta) csrfMeta.content = tokenData.token;
-                        response = await fetch(`{{ route('pwa.sync-batches.cancel', ['syncUuid' => ':uuid']) }}`.replace(':uuid', job
-                            .sync_uuid), {
+                        response = await fetch(cancelUrlForAgent, {
                             method: 'POST',
                             credentials: 'same-origin',
                             headers: {
@@ -1090,6 +1118,9 @@
                     }
                     const result = await response.json();
                     if (!response.ok || !result.success) {
+                        if (result.code === 'account_mismatch') {
+                            throw new Error('La session serveur ne correspond pas au compte local. Reconnectez-vous avec ce matricule pour annuler le suivi.');
+                        }
                         throw new Error(result.message || 'La synchronisation n’a pas pu être annulée.');
                     }
                 } catch (error) {
@@ -1104,6 +1135,7 @@
         async function renderSyncBatches() {
             const container = document.getElementById('sync-batches-container');
             const database = getAgentDB();
+            if (!database) return;
             await database.open();
             // 1. Récupération des 5 derniers batchs depuis Dexie
             const batches = await database.sync_batches
