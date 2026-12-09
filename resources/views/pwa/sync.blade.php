@@ -2,99 +2,103 @@
 
 @section('header')
     <div class="d-flex align-items-center w-100 bg-white py-1">
-        <button type="button" onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0" aria-label="Menu">
-            <i class="bi bi-list fs-3"></i>
+
+        <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
+            <i class="bi bi-list fs-3 me-3"></i>
         </button>
-        <span class="fw-bold fs-5 text-primary">Synchronisation</span>
+
+        <div class="d-flex align-items-center justify-content-between flex-grow-1">
+            <span class="fw-bold text-dark fs-5 text-primary">Synchronisation</span>
+        </div>
+
     </div>
 @endsection
 
 @section('content')
-    <div class="container-fluid px-3 pt-2" style="background-color: #f8f9fa; min-height: 100vh; padding-bottom: 155px !important;">
+    <div class="container-fluid p-0" style="background-color: #f8f9fa; min-height: 100vh;">
+        <div class="p-4" style="padding-bottom: 180px !important;">
 
-        <div class="card shadow-sm border-0 mb-3" style="border-radius: 16px;">
-            <div class="card-body p-3">
-                {{-- En-tête de carte en ligne (row) : icône + titre à gauche, badge réseau à droite --}}
-                <div class="row align-items-center g-2 pb-3 mb-2 border-bottom">
-                    <div class="col-auto">
-                        <div class="icon-box bg-primary-subtle rounded-3 p-2 text-primary d-flex align-items-center justify-content-center"
-                            style="width: 42px; height: 42px;">
-                            <i class="bi bi-cloud-upload-fill fs-5"></i>
+            <div class="card shadow-sm border-0 mb-4" style="border-radius: 16px;">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-4">
+                        <div class="d-flex align-items-center min-w-0">
+                            <div class="icon-box bg-primary-subtle rounded-3 p-3 me-3 text-primary flex-shrink-0">
+                                <i class="bi bi-cloud-upload-fill fs-3"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <h5 class="fw-bold mb-1 text-truncate">Données à envoyer</h5>
+                                <p class="text-muted small mb-0 text-truncate">Stockées sur cet appareil</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="col min-w-0">
-                        <h6 class="fw-bold mb-0 text-dark text-truncate">Envoi local</h6>
-                        <small class="text-muted d-block text-truncate">Données sur l'appareil</small>
-                    </div>
-                    <div class="col-auto">
+
                         <span id="network-status-badge"
-                            class="badge rounded-pill px-2 py-1 border transition-status d-inline-flex align-items-center gap-1"
-                            style="font-size: 0.72rem; background-color: #f8f9fa; color: #495057; border-color: #dee2e6;">
-                            <i class="bi bi-circle-fill" style="font-size: 0.45rem;"></i>
-                            <span id="network-status-text">Vérification...</span>
+                            class="badge rounded-pill px-3 py-2 shadow-sm border small transition-status animate-fade flex-shrink-0">
+                            <i class="bi bi-circle-fill me-1 small"></i> <span id="network-status-text">Vérification...</span>
                         </span>
                     </div>
-                </div>
 
-                <div class="sync-list">
-                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                        <span class="text-secondary small">Nouveaux Cycles</span>
-                        <span id="count-cycles"
-                            class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-1 fw-bold shimmer-loading">0</span>
+                    <div class="sync-list">
+                        <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                            <span class="text-secondary">Nouveaux Cycles</span>
+                            <span id="count-cycles"
+                                class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                            <span class="text-secondary">Collectes réalisées</span>
+                            <span id="count-collectes"
+                                class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
+                        </div>
+                        <!-- <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                            <span class="text-secondary">Événements d’audit</span>
+                            <span id="count-audit-events"
+                                class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
+                        </div> -->
+                        <div class="d-flex justify-content-between align-items-center pt-3">
+                            <span class="fw-bold text-dark">Montant total</span>
+                            <span id="total-amount" class="h4 fw-bold text-primary mb-0 shimmer-loading">0 FCFA</span>
+                        </div>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                        <span class="text-secondary small">Collectes réalisées</span>
-                        <span id="count-collectes"
-                            class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-1 fw-bold shimmer-loading">0</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center pt-3">
-                        <span class="fw-bold text-dark small">Montant total</span>
-                        <span id="total-amount" class="fw-bold text-primary mb-0 shimmer-loading"
-                            style="font-size: 1.15rem;">0 FCFA</span>
+                    <p id="offline-access-message" class="small text-muted mt-3 mb-0"></p>
+                    <div id="storage-warning" class="alert alert-warning small mt-3 mb-0 d-none">
+                        Le navigateur ne garantit pas la conservation de ces données. Ne videz pas les données du site avant leur synchronisation.
                     </div>
                 </div>
+            </div>
 
-                <p id="offline-access-message" class="small text-muted mt-3 mb-0"></p>
-                <div id="storage-warning" class="alert alert-warning small mt-2 mb-0 py-2 px-3 d-none">
-                    Le navigateur ne garantit pas la conservation de ces données. Ne videz pas les données du site avant leur synchronisation.
+            @if (session('pending_batch'))
+                <div class="alert alert-warning border-0 shadow-sm d-flex align-items-start" style="border-radius: 12px;">
+                    <i class="bi bi-clock-history text-warning fs-5 me-3 mt-1"></i>
+                    <div>
+                        <strong class="d-block text-dark mb-1">En attente de validation</strong>
+                        <span class="small text-muted">L'administrateur vérifie actuellement votre dernier envoi.</span>
+                    </div>
+                </div>
+            @endif
+
+            <div class="mt-5">
+                <h6 class="text-uppercase text-muted fw-bold mb-3" style="font-size: 0.75rem; letter-spacing: 1px;">Derniers
+                    envois</h6>
+                <div id="sync-batches-container">
+                    <div class="text-center py-3 text-muted small">Chargement de l’historique local…</div>
                 </div>
             </div>
         </div>
 
-        @if (session('pending_batch'))
-            <div class="alert alert-warning border-0 shadow-sm d-flex align-items-start py-2 px-3 mb-3" style="border-radius: 12px;">
-                <i class="bi bi-clock-history text-warning fs-5 me-2 mt-1"></i>
-                <div>
-                    <strong class="d-block text-dark small">En attente de validation</strong>
-                    <span class="small text-muted">L'administrateur vérifie actuellement votre dernier envoi.</span>
-                </div>
-            </div>
-        @endif
-
-        <div class="mt-3">
-            <h6 class="text-uppercase text-muted fw-bold mb-2" style="font-size: 0.72rem; letter-spacing: 0.8px;">
-                Derniers envois
-            </h6>
-            <div id="sync-batches-container">
-                <div class="text-center py-3 text-muted small">Chargement de l’historique local…</div>
-            </div>
+        <div class="bg-white border-top p-3" style="position: fixed; bottom: 60px; left: 0; right: 0; z-index: 1030;">
+            <button id="btn-sync" class="btn btn-success w-100 py-3 fw-bold shadow-sm" style="border-radius: 15px;">
+                <i class="bi bi-cloud-arrow-up-fill me-2"></i> SYNCHRONISER MAINTENANT
+            </button>
         </div>
-    </div>
-
-    {{-- Barre d'action fixe au-dessus de la barre de navigation du bas --}}
-    <div class="bg-white border-top px-3 py-2 shadow-sm" style="position: fixed; bottom: 58px; left: 0; right: 0; z-index: 1030;">
-        <button id="btn-sync" class="btn btn-success w-100 py-2 fw-bold" style="border-radius: 12px; font-size: 0.9rem;">
-            <i class="bi bi-cloud-arrow-up-fill me-2"></i> SYNCHRONISER MAINTENANT
-        </button>
     </div>
 
     <style>
+        /* Configuration structurelle et animations d'état de connexion */
         body {
             padding-bottom: 70px;
         }
 
         .transition-status {
-            transition: all 0.25s ease-in-out;
+            transition: all 0.4s ease-in-out;
         }
 
         .bg-online {
@@ -109,6 +113,7 @@
             border-color: #f5c2c7 !important;
         }
 
+        /* Effet Skeleton Loading pour le chargement initial des compteurs */
         .shimmer-loading {
             position: relative;
             overflow: hidden;
@@ -141,6 +146,7 @@
             }
         }
 
+        /* Fallbacks rétrocompatibilité Bootstrap */
         .bg-primary-subtle {
             background-color: #cfe2ff;
         }
@@ -164,9 +170,16 @@
         .text-warning {
             color: #856404 !important;
         }
+
+        .rounded-4 {
+            border-radius: 24px !important;
+        }
     </style>
 
     <script>
+        /**
+- Pilote l'affichage visuel de l'état de connexion de l'agent en temps réel
+         */
         async function updateNetworkStatus() {
             const badge = document.getElementById('network-status-badge');
             const text = document.getElementById('network-status-text');
@@ -174,46 +187,47 @@
 
             if (!badge || !text) return;
 
+            // 1. Détection rapide (état de base)
             const isSystemOnline = navigator.onLine;
+            // 2. Si le système dit "en ligne", on vérifie si on a VRAIMENT accès à Internet
             let isActuallyOnline = isSystemOnline;
             if (isSystemOnline) {
                 try {
+                    // On tente un ping très rapide et léger vers votre propre serveur
+                    // On ajoute un timestamp pour éviter le cache
                     const response = await fetch('/api/ping?t=' + Date.now(), {
                         method: 'HEAD',
-                        signal: AbortSignal.timeout(2000)
+                        signal: AbortSignal.timeout(2000) // 2 secondes max
                     });
                     isActuallyOnline = response.ok;
                 } catch (e) {
-                    isActuallyOnline = false;
+                    isActuallyOnline = false; // Connexion "fantôme" détectée !
                 }
             }
 
+            // 3. Mise à jour de l'UI
             if (isActuallyOnline) {
-                badge.className = "badge rounded-pill px-2 py-1 border transition-status d-inline-flex align-items-center gap-1 bg-online";
+                badge.className = "badge rounded-pill px-3 py-2 shadow-sm border small transition-status animate-fade flex-shrink-0 bg-online";
                 text.innerText = "En ligne";
                 if (btnSync) {
                     btnSync.disabled = false;
-                    btnSync.className = "btn btn-success w-100 py-2 fw-bold";
-                    btnSync.style.borderRadius = "12px";
-                    btnSync.style.fontSize = "0.9rem";
                     btnSync.innerHTML = `<i class="bi bi-cloud-arrow-up-fill me-2"></i> SYNCHRONISER MAINTENANT`;
                 }
             } else {
-                badge.className = "badge rounded-pill px-2 py-1 border transition-status d-inline-flex align-items-center gap-1 bg-offline";
-                text.innerText = isSystemOnline ? "Réseau limité" : "Hors-ligne";
+                badge.className = "badge rounded-pill px-3 py-2 shadow-sm border small transition-status animate-fade flex-shrink-0 bg-offline";
+                text.innerText = isSystemOnline ? "Connexion limitée (no data)" : "Hors-ligne";
                 if (btnSync) {
                     btnSync.disabled = true;
-                    btnSync.className = "btn btn-secondary w-100 py-2 fw-bold";
-                    btnSync.style.borderRadius = "12px";
-                    btnSync.style.fontSize = "0.9rem";
-                    btnSync.innerHTML = `<i class="bi bi-wifi-off me-2"></i> HORS CONNEXION`;
+                    btnSync.innerHTML = `<i class="bi bi-wifi-off me-2"></i> RECONNEXION EN COURS...`;
                 }
             }
         }
 
+        // Écouteurs d'événements matériels système pour intercepter les coupures de réseau
         window.addEventListener('online', updateNetworkStatus);
         window.addEventListener('offline', updateNetworkStatus);
         setInterval(updateNetworkStatus, 3000);
+        // Première exécution au chargement complet de la structure DOM
         document.addEventListener('DOMContentLoaded', () => {
             updateNetworkStatus();
         });
@@ -267,8 +281,9 @@
 
         window.syncRequestInFlight = false;
         window.batchStatusPolling = false;
-        let swalLoader = null;
+        let swalLoader = null; // Pour contrôler l'overlay de progression
 
+        // --- INITIALISATION ---
         window.addEventListener('load', async () => {
             try {
                 const database = getAgentDB();
@@ -320,6 +335,7 @@
             }
         });
 
+        // --- FONCTIONS GLOBALES ---
         window.rafraichirResumeSync = async function() {
             const database = getAgentDB();
             if (!database) return;
@@ -339,6 +355,7 @@
                 document.getElementById('total-amount').innerText = new Intl.NumberFormat('fr-FR').format(total) +
                     ' FCFA';
             }
+            // Retire l'effet de chargement une fois les données prêtes
             document.querySelectorAll('.shimmer-loading').forEach(el => el.classList.remove('shimmer-loading'));
         };
 
@@ -402,6 +419,7 @@
 
                 const auth = await authRes.json();
 
+                // Si le serveur refuse car can_sync est à false
                 if (!auth.can_sync) {
                     await recordAgentActivity({
                         event: 'agent_sync_failed',
@@ -507,10 +525,12 @@
 
                 const result = await response.json();
 
+                // SI LE SERVEUR RENVOIE UNE ERREUR (ex: 422 Conflit / Dépassement)
                 if (!response.ok) {
                     if (result.code === 'account_mismatch') {
                         throw new Error('La session serveur ne correspond pas au compte local. Reconnectez-vous avec ce matricule pour synchroniser.');
                     }
+                    // On extrait le message clair renvoyé par le serveur
                     throw new Error(result.message || "Erreur lors de la synchronisation.");
                 }
 
@@ -534,6 +554,7 @@
                     event: 'agent_sync_failed',
                     payload: { reason: 'batch_submission_failed', message: error.message }
                 });
+                // Affichage propre du motif de refus automatique dans SweetAlert2
                 await afficherErreurSynchronisation(error, 'Synchronisation bloquée');
             } finally {
                 window.syncRequestInFlight = false;
@@ -544,6 +565,7 @@
             if (window.batchStatusPolling) return;
             window.batchStatusPolling = true;
 
+            // Si l'overlay n'est pas déjà là (cas de la reprise auto), on l'affiche
             if (!Swal.isVisible()) {
                 swalLoader = Swal.fire({
                     title: 'Validation en cours',
@@ -572,7 +594,7 @@
                     }
 
                     const url = `{{ route('pwa.sync-batches.status', ['syncUuid' => ':uuid']) }}`.replace(':uuid',
-                        uuid);
+                    uuid);
 
                     try {
                         const res = await fetch(`${url}?matricule=${encodeURIComponent(getMatricule())}&nocache=${Date.now()}`, {
@@ -596,13 +618,10 @@
                             ), 'Suivi interrompu');
                             return;
                         }
-                    } catch (pollErr) {
-                        lastPollingError = pollErr;
+                    } catch (e) {
+                        lastPollingError = e;
                         await new Promise(r => setTimeout(r, POLL_DELAY_MS));
-                        continue;
                     }
-
-                    await new Promise(r => setTimeout(r, POLL_DELAY_MS));
                 }
             } finally {
                 window.batchStatusPolling = false;
