@@ -10,77 +10,82 @@
 @endsection
 
 @section('content')
-    <div class="container-fluid p-0" style="background-color: #f8f9fa; min-height: 100vh;">
-        <div class="p-4" style="padding-bottom: 180px !important;">
+    <div class="container-fluid px-3 pt-2" style="background-color: #f8f9fa; min-height: 100vh; padding-bottom: 155px !important;">
 
-            <div class="card shadow-sm border-0 mb-4" style="border-radius: 16px;">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center justify-content-between gap-2 mb-4">
-                        <div class="d-flex align-items-center">
-                            <div class="icon-box bg-primary-subtle rounded-3 p-3 me-3 text-primary">
-                                <i class="bi bi-cloud-upload-fill fs-3"></i>
-                            </div>
-                            <div>
-                                <h5 class="fw-bold mb-1">Données à envoyer</h5>
-                                <p class="text-muted small mb-0">Stockées sur cet appareil</p>
-                            </div>
+        <div class="card shadow-sm border-0 mb-3" style="border-radius: 16px;">
+            <div class="card-body p-3">
+                {{-- En-tête de carte en ligne (row) : icône + titre à gauche, badge réseau à droite --}}
+                <div class="row align-items-center g-2 pb-3 mb-2 border-bottom">
+                    <div class="col-auto">
+                        <div class="icon-box bg-primary-subtle rounded-3 p-2 text-primary d-flex align-items-center justify-content-center"
+                            style="width: 42px; height: 42px;">
+                            <i class="bi bi-cloud-upload-fill fs-5"></i>
                         </div>
-
+                    </div>
+                    <div class="col min-w-0">
+                        <h6 class="fw-bold mb-0 text-dark text-truncate">Envoi local</h6>
+                        <small class="text-muted d-block text-truncate">Données sur l'appareil</small>
+                    </div>
+                    <div class="col-auto">
                         <span id="network-status-badge"
-                            class="badge rounded-pill px-3 py-2 border small transition-status text-nowrap"
-                            style="background-color: #f8f9fa; color: #495057; border-color: #dee2e6;">
-                            <i class="bi bi-circle-fill me-1" style="font-size: 0.5rem;"></i>
+                            class="badge rounded-pill px-2 py-1 border transition-status d-inline-flex align-items-center gap-1"
+                            style="font-size: 0.72rem; background-color: #f8f9fa; color: #495057; border-color: #dee2e6;">
+                            <i class="bi bi-circle-fill" style="font-size: 0.45rem;"></i>
                             <span id="network-status-text">Vérification...</span>
                         </span>
                     </div>
+                </div>
 
-                    <div class="sync-list">
-                        <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
-                            <span class="text-secondary">Nouveaux Cycles</span>
-                            <span id="count-cycles"
-                                class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
-                            <span class="text-secondary">Collectes réalisées</span>
-                            <span id="count-collectes"
-                                class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2 fw-bold shimmer-loading">0</span>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center pt-3">
-                            <span class="fw-bold text-dark">Montant total</span>
-                            <span id="total-amount" class="h4 fw-bold text-primary mb-0 shimmer-loading">0 FCFA</span>
-                        </div>
+                <div class="sync-list">
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <span class="text-secondary small">Nouveaux Cycles</span>
+                        <span id="count-cycles"
+                            class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-1 fw-bold shimmer-loading">0</span>
                     </div>
-                    <p id="offline-access-message" class="small text-muted mt-3 mb-0"></p>
-                    <div id="storage-warning" class="alert alert-warning small mt-3 mb-0 d-none">
-                        Le navigateur ne garantit pas la conservation de ces données. Ne videz pas les données du site avant leur synchronisation.
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <span class="text-secondary small">Collectes réalisées</span>
+                        <span id="count-collectes"
+                            class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-1 fw-bold shimmer-loading">0</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-3">
+                        <span class="fw-bold text-dark small">Montant total</span>
+                        <span id="total-amount" class="fw-bold text-primary mb-0 shimmer-loading"
+                            style="font-size: 1.15rem;">0 FCFA</span>
                     </div>
                 </div>
-            </div>
 
-            @if (session('pending_batch'))
-                <div class="alert alert-warning border-0 shadow-sm d-flex align-items-start" style="border-radius: 12px;">
-                    <i class="bi bi-clock-history text-warning fs-5 me-3 mt-1"></i>
-                    <div>
-                        <strong class="d-block text-dark mb-1">En attente de validation</strong>
-                        <span class="small text-muted">L'administrateur vérifie actuellement votre dernier envoi.</span>
-                    </div>
-                </div>
-            @endif
-
-            <div class="mt-5">
-                <h6 class="text-uppercase text-muted fw-bold mb-3" style="font-size: 0.75rem; letter-spacing: 1px;">Derniers
-                    envois</h6>
-                <div id="sync-batches-container">
-                    <div class="text-center py-3 text-muted small">Chargement de l’historique local…</div>
+                <p id="offline-access-message" class="small text-muted mt-3 mb-0"></p>
+                <div id="storage-warning" class="alert alert-warning small mt-2 mb-0 py-2 px-3 d-none">
+                    Le navigateur ne garantit pas la conservation de ces données. Ne videz pas les données du site avant leur synchronisation.
                 </div>
             </div>
         </div>
 
-        <div class="bg-white border-top p-3" style="position: fixed; bottom: 60px; left: 0; right: 0; z-index: 1030;">
-            <button id="btn-sync" class="btn btn-success w-100 py-3 fw-bold shadow-sm" style="border-radius: 15px;">
-                <i class="bi bi-cloud-arrow-up-fill me-2"></i> SYNCHRONISER MAINTENANT
-            </button>
+        @if (session('pending_batch'))
+            <div class="alert alert-warning border-0 shadow-sm d-flex align-items-start py-2 px-3 mb-3" style="border-radius: 12px;">
+                <i class="bi bi-clock-history text-warning fs-5 me-2 mt-1"></i>
+                <div>
+                    <strong class="d-block text-dark small">En attente de validation</strong>
+                    <span class="small text-muted">L'administrateur vérifie actuellement votre dernier envoi.</span>
+                </div>
+            </div>
+        @endif
+
+        <div class="mt-3">
+            <h6 class="text-uppercase text-muted fw-bold mb-2" style="font-size: 0.72rem; letter-spacing: 0.8px;">
+                Derniers envois
+            </h6>
+            <div id="sync-batches-container">
+                <div class="text-center py-3 text-muted small">Chargement de l’historique local…</div>
+            </div>
         </div>
+    </div>
+
+    {{-- Barre d'action fixe au-dessus de la barre de navigation du bas --}}
+    <div class="bg-white border-top px-3 py-2 shadow-sm" style="position: fixed; bottom: 58px; left: 0; right: 0; z-index: 1030;">
+        <button id="btn-sync" class="btn btn-success w-100 py-2 fw-bold" style="border-radius: 12px; font-size: 0.9rem;">
+            <i class="bi bi-cloud-arrow-up-fill me-2"></i> SYNCHRONISER MAINTENANT
+        </button>
     </div>
 
     <style>
@@ -89,7 +94,7 @@
         }
 
         .transition-status {
-            transition: all 0.3s ease-in-out;
+            transition: all 0.25s ease-in-out;
         }
 
         .bg-online {
@@ -159,10 +164,6 @@
         .text-warning {
             color: #856404 !important;
         }
-
-        .rounded-4 {
-            border-radius: 24px !important;
-        }
     </style>
 
     <script>
@@ -188,18 +189,24 @@
             }
 
             if (isActuallyOnline) {
-                badge.className = "badge rounded-pill px-3 py-2 border small transition-status text-nowrap bg-online";
+                badge.className = "badge rounded-pill px-2 py-1 border transition-status d-inline-flex align-items-center gap-1 bg-online";
                 text.innerText = "En ligne";
                 if (btnSync) {
                     btnSync.disabled = false;
+                    btnSync.className = "btn btn-success w-100 py-2 fw-bold";
+                    btnSync.style.borderRadius = "12px";
+                    btnSync.style.fontSize = "0.9rem";
                     btnSync.innerHTML = `<i class="bi bi-cloud-arrow-up-fill me-2"></i> SYNCHRONISER MAINTENANT`;
                 }
             } else {
-                badge.className = "badge rounded-pill px-3 py-2 border small transition-status text-nowrap bg-offline";
-                text.innerText = isSystemOnline ? "Connexion limitée" : "Hors-ligne";
+                badge.className = "badge rounded-pill px-2 py-1 border transition-status d-inline-flex align-items-center gap-1 bg-offline";
+                text.innerText = isSystemOnline ? "Réseau limité" : "Hors-ligne";
                 if (btnSync) {
                     btnSync.disabled = true;
-                    btnSync.innerHTML = `<i class="bi bi-wifi-off me-2"></i> RECONNEXION EN COURS...`;
+                    btnSync.className = "btn btn-secondary w-100 py-2 fw-bold";
+                    btnSync.style.borderRadius = "12px";
+                    btnSync.style.fontSize = "0.9rem";
+                    btnSync.innerHTML = `<i class="bi bi-wifi-off me-2"></i> HORS CONNEXION`;
                 }
             }
         }
