@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nana Eco | Guide Administration</title>
+<style>
+@page { size: A4; margin: 18mm 17mm 19mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #233238; font: 10.5pt/1.55 "Segoe UI", Arial, sans-serif; }
+h1,h2,h3 { color: #123f49; line-height: 1.2; }
+h1 { font-size: 30pt; margin: 0 0 12px; }
+h2 { font-size: 21pt; margin: 0 0 13px; }
+h3 { font-size: 13pt; margin: 18px 0 7px; }
+p { margin: 6px 0 10px; }
+ul,ol { padding-left: 21px; margin: 6px 0 12px; }
+li { margin: 3px 0; }
+.cover { height: 255mm; padding: 22mm 15mm; color: white; background: linear-gradient(145deg,#123f49,#1a625e 70%,#78b13f); position: relative; break-after: page; page-break-after: always; }
+.cover .brand { font-size: 13pt; letter-spacing: 3px; font-weight: 700; }
+.cover .rule { width: 54px; height: 4px; background: #a7d56f; margin: 30mm 0 12mm; }
+.cover h1 { color: white; max-width: 145mm; }
+.cover .sub { font-size: 15pt; max-width: 135mm; color: #e8f3ed; }
+.cover .meta { position: absolute; bottom: 23mm; left: 15mm; color: #e3eee8; font-size: 10pt; }
+.cover .pill { display: inline-block; margin-top: 12mm; border: 1px solid #c1e19a; border-radius: 20px; padding: 6px 14px; color: #f5ffe9; }
+.page { break-before: auto; }
+.eyebrow { color: #62943e; font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 1.7px; margin-bottom: 8px; }
+.lead { font-size: 12pt; color: #50636a; }
+.callout { border-left: 4px solid #78b13f; background: #f1f7ed; padding: 11px 14px; margin: 13px 0; }
+.caution { border-left-color: #df9b32; background: #fff7e8; }
+.danger { border-left-color: #c94f4f; background: #fff0ef; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.card { border: 1px solid #dfe8e5; border-radius: 9px; padding: 11px 13px; background: #fbfdfc; }
+.card h3 { margin-top: 0; }
+.step { display: flex; gap: 10px; margin: 10px 0; }
+.num { flex: 0 0 24px; height: 24px; border-radius: 50%; text-align: center; padding-top: 2px; color: #fff; background: #1a625e; font-weight: 700; }
+.flow { display: flex; gap: 6px; align-items: stretch; margin: 14px 0; }
+.flow span { flex: 1; background: #edf4f1; border-radius: 7px; padding: 9px 5px; text-align: center; font-weight: 600; color: #174e50; }
+.flow b { align-self: center; color: #78b13f; }
+.mock { border: 1px solid #cddbd6; border-radius: 14px; max-width: 145mm; margin: 12px auto; overflow: hidden; background: #f7faf9; }
+.mock-top { padding: 10px 14px; color: white; background: #134e5e; font-weight: 700; }
+.mock-body { padding: 12px; }
+.mock-row { padding: 9px 10px; margin: 6px 0; background: white; border: 1px solid #e4ebe8; border-radius: 7px; }
+.small { font-size: 8.5pt; color: #65777d; }
+.toc li { padding: 5px 0; border-bottom: 1px dotted #cbd6d2; }
+.checklist { list-style: none; padding: 0; }
+.checklist li::before { content: "□"; font-size: 13pt; color: #4b8d45; margin-right: 9px; }
+.answer { color: #53686e; font-size: 9pt; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 9.5pt; }
+th { color: white; background: #174e50; text-align: left; }
+th,td { border: 1px solid #dbe4e1; padding: 7px 8px; vertical-align: top; }
+tr:nth-child(even) td { background: #f6f9f8; }
+.footer-note { margin-top: 20px; padding-top: 8px; border-top: 1px solid #dce5e1; font-size: 8pt; color: #718187; }
+@media print { a { color: inherit; text-decoration: none; } }
+</style>
+</head>
+<body>
+<header class="cover">
+  <div class="brand">NANA ECO <span style="font-weight:400">| MICROFINANCE</span></div>
+  <div class="rule"></div>
+  <div class="eyebrow" style="color:#d5ebbf">Guide de pilotage et de contrôle</div>
+  <h1>Espace Administration</h1>
+  <p class="sub">Guide de formation et d’utilisation des fonctions de gestion</p>
+  <span class="pill">Comprendre · contrôler · sécuriser</span>
+  <div class="meta">Édition 1.1 · 12 décembre 2026<br>Document pédagogique — exemples fictifs</div>
+</header>
+
+<section class="page">
+  <div class="eyebrow">Bienvenue</div><h2>Préface</h2>
+  <p class="lead">L’espace Administration centralise le suivi des clients, des agents, des opérations terrain, de la caisse, des crédits, des ressources humaines et des accès. Une décision administrative a souvent un effet financier ou opérationnel : elle doit être vérifiée, autorisée et traçable.</p>
+  <p>Ce manuel est conçu comme un support de formation et un guide de travail. Il suit les modules visibles dans le menu et les parcours présents dans la version de référence. Il aide à effectuer les tâches courantes, à reconnaître les contrôles requis et à savoir quand suspendre une opération pour demander une validation.</p>
+  <div class="callout"><strong>Objectif de formation :</strong> administrer les dossiers et opérations avec les droits appropriés, contrôler l’origine des données, respecter les étapes de validation et conserver une piste d’audit exploitable.</div>
+  <h3>Règles de lecture</h3>
+  <ul><li>Les menus visibles dépendent des permissions du compte. L’absence d’un menu ne signifie pas que le module est supprimé.</li><li>Les opérations de caisse sensibles requièrent une session de caisse ouverte selon les règles affichées.</li><li>Les libellés et les champs peuvent évoluer; les règles internes et les délégations de pouvoir prévalent sur cet exemple de parcours.</li><li>Les valeurs et identités des exercices sont fictives.</li></ul>
+  <h3>Sommaire</h3>
+  <ol class="toc">
+    <li>Accès, tableau de bord et responsabilités</li><li>Clients, agents et portefeuille terrain</li>
+    <li>Carnets, catégories, cycles et stock</li><li>Synchronisation : contrôle des lots agents</li>
+    <li>Caisse : ouverture, opérations et clôture</li><li>Crédits et remboursements</li>
+    <li>Recettes, dépenses et charges</li><li>Personnel, paie, avances et prêts</li>
+    <li>Commissions, utilisateurs, rôles et audit</li><li>Contrôles de fin de journée et exercices</li>
+  </ol>
+  <div class="grid">
+    <div class="card"><h3>Consulter</h3><p>Confirmer le dossier, la période, le statut et la référence avant toute action.</p></div>
+    <div class="card"><h3>Exécuter</h3><p>Utiliser uniquement les droits attribués et suivre l’ordre du processus.</p></div>
+    <div class="card"><h3>Vérifier</h3><p>Contrôler le résultat affiché et rapprocher les mouvements lorsque requis.</p></div>
+    <div class="card"><h3>Tracer</h3><p>Conserver motif, justificatif et validation selon les règles internes.</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 1 · Pilotage</div><h2>Accès, tableau de bord et responsabilités</h2>
+  <h3>Accès à l’administration</h3>
+  <div class="step"><span class="num">1</span><div>Ouvrez la page de connexion Admin et utilisez votre compte personnel.</div></div>
+  <div class="step"><span class="num">2</span><div>Confirmez le nom et le rôle affichés dans la barre supérieure ou le pied du menu.</div></div>
+  <div class="step"><span class="num">3</span><div>Ouvrez le tableau de bord et repérez les indicateurs correspondant à votre périmètre.</div></div>
+  <div class="step"><span class="num">4</span><div>Utilisez le profil pour mettre à jour les informations autorisées; déconnectez-vous lorsque vous quittez le poste.</div></div>
+  <h3>Principes de contrôle interne</h3>
+  <table><thead><tr><th>Principe</th><th>Application au quotidien</th></tr></thead><tbody>
+  <tr><td>Compte nominatif</td><td>Ne jamais partager les accès; demander la révocation immédiate d’un accès suspect.</td></tr>
+  <tr><td>Droits minimaux</td><td>Attribuer uniquement les permissions nécessaires au poste et à la délégation accordée.</td></tr>
+  <tr><td>Séparation des tâches</td><td>Lorsque le processus le prévoit, distinguer la préparation, l’approbation et le paiement.</td></tr>
+  <tr><td>Contrôle avant validation</td><td>Comparer personne, montant, date, pièce justificative et statut.</td></tr>
+  <tr><td>Traçabilité</td><td>Documenter la justification et se référer au journal d’audit pour examiner les accès/actions.</td></tr>
+  </tbody></table>
+  <div class="callout caution"><strong>Une action autorisée dans l’interface n’est pas automatiquement une action conforme.</strong> Respectez les plafonds, délégations et validations organisationnelles qui ne sont pas détaillés dans ce guide.</div>
+  <h3>Navigation</h3>
+  <p>Le menu regroupe les opérations terrain, la trésorerie et la comptabilité, les ressources humaines, puis l’administration et la sécurité. Les pages sont affichées selon les droits du compte; le module de permissions présente les autorisations de consultation, création, modification, suppression, validation, paiement ou export quand elles existent.</p>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 2 · Dossiers</div><h2>Clients, agents et portefeuille terrain</h2>
+  <p class="lead">La qualité des dossiers maîtres conditionne la fiabilité des carnets, des collectes et des rapports.</p>
+  <h3>Gestion des clients</h3>
+  <div class="step"><span class="num">1</span><div>Ouvrez <strong>Clients</strong> et recherchez d’abord le nom, le téléphone ou le numéro de carnet pour prévenir les doublons.</div></div>
+  <div class="step"><span class="num">2</span><div>Consultez la fiche : identité, date/lieu de naissance, genre, état matrimonial, nationalité, profession, téléphone, adresse, personne de référence et numéros de carnet disponibles.</div></div>
+  <div class="step"><span class="num">3</span><div>Pour créer un dossier, complétez le nom, le prénom, le téléphone et l’agent assigné, champs marqués obligatoires; vérifiez les autres données avant enregistrement.</div></div>
+  <div class="step"><span class="num">4</span><div>Pour une correction, ouvrez la fiche et modifiez uniquement les éléments validés par le client et les pièces de référence. Vérifiez le dossier après enregistrement.</div></div>
+  <div class="callout caution"><strong>Attention :</strong> la liste affiche des actions de détail et modification; un bouton de suppression n’est pas présent dans le parcours standard visible. N’annoncez pas une suppression comme disponible. Ne supprimez pas un dossier pour corriger une faute sans vérifier les opérations qui lui sont liées.</div>
+  <h3>Recherche, export et confidentialité</h3>
+  <p>La liste permet de rechercher/filtrer et offre des exports Excel (sélection filtrée ou ensemble complet selon l’action disponible et les droits). Les exports contiennent des données personnelles : limitez le périmètre, conservez-les dans un emplacement autorisé, ne les transférez pas par un canal non approuvé et supprimez les copies selon la politique interne.</p>
+  <h3>Gestion des agents</h3>
+  <p>Le module Agents permet, selon les permissions, de consulter, créer, modifier, activer/désactiver, exporter, consulter des graphiques, gérer les commissions, réinitialiser un PIN et contrôler l’autorisation de synchronisation. Vérifiez matricule/identité, statut et affectations avant toute action. Une suspension de synchronisation doit être décidée et communiquée conformément aux règles opérationnelles.</p>
+  <h3>Parcours de formation</h3><p>Sur des données fictives, créez un dossier complet, recherchez-le, corrigez un champ de test puis expliquez pourquoi la recherche préalable et le contrôle de la fiche sont essentiels.</p>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 3 · Produits d’épargne</div><h2>Carnets, catégories, cycles et stock</h2>
+  <h3>Consulter ou ouvrir un carnet</h3>
+  <p>Le module Carnets distingue les carnets Tontine et les Comptes Épargne. Pour ouvrir un carnet, sélectionnez le client, le type, un numéro disponible, la catégorie de tontine si applicable et l’agent assigné. Un compte épargne peut proposer un lien facultatif à une tontine.</p>
+  <div class="step"><span class="num">1</span><div>Vérifiez le client et consultez ses numéros disponibles avant l’ouverture.</div></div>
+  <div class="step"><span class="num">2</span><div>Choisissez le type et le numéro disponible correspondant au support remis.</div></div>
+  <div class="step"><span class="num">3</span><div>Pour une tontine, choisissez la catégorie prévue; pour un compte, vérifiez le lien optionnel proposé.</div></div>
+  <div class="step"><span class="num">4</span><div>Assignez l’agent responsable et contrôlez toutes les associations avant d’enregistrer.</div></div>
+  <h3>Suivi des cycles et historique</h3>
+  <p>La liste de cycles permet la consultation et des actions de gestion selon le droit attribué. Le système suit les cycles en cours/terminés et peut empêcher l’ouverture au-delà de la limite définie par la catégorie. Le retrait d’un cycle terminé et son statut doivent être traités conformément au parcours autorisé; ne déduisez pas le paiement du seul statut « terminé ».</p>
+  <h3>Types, catégories et paramètres</h3>
+  <p>Les catégories de tontine et certains paramètres tarifaires sont administrés dans le module de configuration. Toute modification peut affecter les futurs carnets ou cycles : faites approuver le changement, vérifiez la date d’entrée en vigueur et informez les équipes concernées. N’altérez pas un paramètre pour débloquer un dossier isolé.</p>
+  <h3>Stock de carnets</h3>
+  <p>Le module Stock permet de consulter les quantités et d’enregistrer une entrée. Rapprochez le mouvement avec la réception physique et ses pièces. Contrôlez le type, la quantité, la date et la référence avant validation; investiguez tout écart avant de distribuer les carnets.</p>
+  <div class="callout"><strong>Traçabilité recommandée :</strong> client · type · numéro de carnet · catégorie/parent · agent assigné · date et référence justificative.</div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 4 · Contrôle agent</div><h2>Synchronisation : contrôler les lots</h2>
+  <p class="lead">La synchronisation transfère les cycles et collectes enregistrés sur le téléphone. Le lot suit un état et peut être approuvé ou rejeté par un compte autorisé.</p>
+  <div class="flow"><span>Agent saisit</span><b>›</b><span>Synchronise</span><b>›</b><span>Admin examine</span><b>›</b><span>Approuve / rejette</span></div>
+  <div class="callout caution"><strong>Déclenchement :</strong> l’agent lance l’envoi depuis son écran Sync. Le retour du réseau actualise l’état de connexion mais n’envoie pas, à lui seul, les nouvelles collectes. Après transmission, l’application peut reprendre automatiquement le suivi d’un lot déjà soumis; cette reprise n’est pas une nouvelle synchronisation.</div>
+  <h3>Revue d’un lot</h3>
+  <div class="step"><span class="num">1</span><div>Ouvrez <strong>Synchronisation</strong> et filtrez les lots « En attente ». Vérifiez le nom de l’agent et la date.</div></div>
+  <div class="step"><span class="num">2</span><div>Ouvrez le détail du lot. Rapprochez le nombre de cycles, le nombre de collectes et le montant avec les rapports terrain, les reçus ou le registre autorisé.</div></div>
+  <div class="step"><span class="num">3</span><div>Vérifiez les doublons, incohérences d’identité/carnet, dates inhabituelles, cycles incomplets et montants inattendus. Demandez les justificatifs manquants si nécessaire.</div></div>
+  <div class="step"><span class="num">4</span><div>Approuvez uniquement lorsque les contrôles requis sont satisfaisants. Rejetez si une anomalie empêche la validation et renseignez un motif clair selon la consigne de l’organisation.</div></div>
+  <div class="step"><span class="num">5</span><div>Consignez les anomalies et informez l’agent du résultat afin qu’il puisse suivre le lot et corriger selon la procédure autorisée.</div></div>
+  <div class="mock"><div class="mock-top">Validation des synchros</div><div class="mock-body"><div class="mock-row">En attente · Validées · Refusées · Annulées</div><div class="mock-row">Agent | Cycles | Collectes | Montant | Statut | Date</div><div class="mock-row">Détail du lot → Examiner → Décision documentée</div></div></div>
+  <p class="small">Schéma pédagogique, non capture d’une base de production.</p>
+  <div class="callout danger"><strong>Une approbation incorpore des données synchronisées dans le suivi opérationnel.</strong> Ne validez pas un lot « pour le faire disparaître » et ne confondez pas la réception technique avec le contrôle métier.</div>
+  <h3>Contrôle après décision</h3><p>Vérifiez le statut actualisé du lot et l’identité de l’administrateur ayant traité le dossier. Si le lot n’apparaît pas ou si les totaux ont changé, suspendez toute décision supplémentaire et faites examiner l’incident.</p>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 5 · Trésorerie</div><h2>Caisse : ouverture, opérations et clôture</h2>
+  <p class="lead">La caisse ouverte est un prérequis technique à plusieurs opérations financières dans l’application. Le comptage physique et le journal doivent rester cohérents.</p>
+  <h3>Ouvrir une session</h3>
+  <ol><li>Avant la première opération, comptez physiquement les espèces du tiroir.</li><li>Dans <strong>Caisse &gt; Ouverture</strong>, saisissez le fond réellement compté en FCFA.</li><li>Comparez le montant aux justificatifs et confirmez l’ouverture.</li><li>Vérifiez que la session est ouverte avant de poursuivre.</li></ol>
+  <div class="callout caution"><strong>Ne recopiez pas automatiquement le solde théorique de la veille.</strong> Le montant initial demandé est le comptage réel effectué avant les opérations.</div>
+  <h3>Pendant la session</h3>
+  <p>Le journal de caisse retrace les entrées et sorties. Les dépôts, retraits, paiements et certains décaissements sont protégés par une session ouverte et des permissions spécifiques. Pour chaque mouvement, contrôlez le bénéficiaire, le motif, le montant, le mode de paiement, la référence et la pièce justificative; remettez le reçu prévu au client.</p>
+  <h3>Clôturer</h3>
+  <div class="step"><span class="num">1</span><div>Arrêtez les opérations et rassemblez les pièces de la session.</div></div>
+  <div class="step"><span class="num">2</span><div>Consultez le résumé : fond initial + entrées espèces − sorties espèces = solde théorique attendu.</div></div>
+  <div class="step"><span class="num">3</span><div>Comptez les billets et pièces réellement présents; saisissez le solde physique (espèces uniquement).</div></div>
+  <div class="step"><span class="num">4</span><div>Comparez l’écart au journal. Un commentaire/justification est requis lorsqu’un écart est constaté.</div></div>
+  <div class="step"><span class="num">5</span><div>Relisez le résumé, expliquez tout écart et confirmez la clôture seulement lorsque le rapprochement est terminé.</div></div>
+  <table><thead><tr><th>Résultat</th><th>Suite à donner</th></tr></thead><tbody><tr><td>Équilibre</td><td>Confirmer le total des pièces et finaliser la clôture.</td></tr><tr><td>Manquant ou excédent</td><td>Recompter, examiner les pièces et rédiger une justification précise; informer le responsable selon la procédure.</td></tr></tbody></table>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 6 · Crédit</div><h2>Crédits et remboursements</h2>
+  <p class="lead">Les crédits combinent configuration de produits, instruction de demande, décision, décaissement et suivi des remboursements. Les droits distinguent ces étapes.</p>
+  <h3>Parcours de travail</h3>
+  <div class="flow"><span>Configurer</span><b>›</b><span>Demande</span><b>›</b><span>Examiner</span><b>›</b><span>Approuver</span><b>›</b><span>Décaisser</span><b>›</b><span>Suivre</span></div>
+  <ol><li>Vérifiez que le type, le produit et l’objet sont paramétrés selon la politique approuvée.</li><li>Ouvrez ou retrouvez la demande et contrôlez le client, le carnet et les informations du dossier.</li><li>Examinez les éléments justificatifs et les garants lorsque le formulaire l’exige.</li><li>Utilisez la décision d’approbation uniquement si vous avez la permission et la délégation nécessaires.</li><li>Effectuez le décaissement dans le parcours prévu et avec la caisse ouverte lorsque l’application le demande.</li><li>Enregistrez les remboursements et rapprochez chaque paiement de sa référence.</li></ol>
+  <h3>Règlement à partir de l’épargne</h3><p>Une action de règlement par épargne est disponible pour les comptes autorisés. Avant de confirmer, vérifiez le montant à solder, le carnet source, le solde mobilisable et l’allocation affichée. Utilisez le reçu de règlement et contrôlez la ventilation; arrêtez le processus si le solde ou la répartition ne correspond pas aux pièces.</p>
+  <div class="callout danger"><strong>Ne déduisez pas une approbation du seul fait qu’une demande apparaît dans le suivi.</strong> Approbation, décaissement et paiement sont des actes distincts avec des autorisations distinctes. Respectez les plafonds et le circuit de décision de la politique de crédit.</div>
+  <h3>Contrôle de dossier</h3><ul class="checklist"><li>Identité et dossier client confirmés.</li><li>Produit/type/objet conformes à la demande.</li><li>Garanties et justificatifs contrôlés si requis.</li><li>Décision et personne habilitée identifiées.</li><li>Montants, échéances et pièces rapprochés.</li><li>Reçu et statut final vérifiés après opération.</li></ul>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 7 · Comptabilité</div><h2>Recettes, dépenses et charges</h2>
+  <h3>Types et catégories de charges</h3><p>Le module de charges sert à consulter les types et catégories; la gestion des catégories est réservée aux comptes habilités. Avant de créer ou désactiver une catégorie, vérifiez les règles de classement et les rapports qui l’utilisent. Évitez les doublons de libellé et consignez la justification du changement.</p>
+  <h3>Enregistrer ou consulter une dépense</h3><ol><li>Confirmez la nature de la dépense et la catégorie applicable.</li><li>Vérifiez la date, le bénéficiaire, le montant, le motif et la pièce justificative.</li><li>Vérifiez l’état de la caisse et le mode de paiement avant l’enregistrement.</li><li>Relisez le récapitulatif, enregistrez selon votre permission, puis vérifiez l’opération dans la liste.</li></ol>
+  <h3>Recettes</h3><p>La page Recettes d’exploitation offre la consultation des recettes disponibles selon les droits. Rapprochez période, catégorie, montant et preuve comptable avant de transmettre un chiffre dans un rapport.</p>
+  <table><thead><tr><th>Contrôle</th><th>Question de validation</th></tr></thead><tbody>
+  <tr><td>Pièce</td><td>La facture, le reçu ou la justification est-il attaché/référencé et lisible ?</td></tr>
+  <tr><td>Classement</td><td>La charge ou recette est-elle affectée au bon type/catégorie ?</td></tr>
+  <tr><td>Montant</td><td>Le montant saisi correspond-il à la pièce et au mode de règlement ?</td></tr>
+  <tr><td>Rapprochement</td><td>Le mouvement apparaît-il dans le journal et la session concernés ?</td></tr>
+  </tbody></table>
+  <div class="callout caution">Les droits de lecture, création, modification et suppression sont distincts. Une action de suppression ou de correction doit suivre la politique comptable et préserver les justificatifs.</div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 8 · Ressources humaines</div><h2>Personnel, paie, avances et prêts</h2>
+  <h3>Personnel et fonctions</h3><p>Le module Personnel gère les employés administratifs et les fonctions/postes. Vérifiez l’identité, la fonction, le statut et les informations de rémunération de référence avant d’enregistrer une création ou modification. Les actions de création, modification, activation et suppression sont soumises à des droits distincts.</p>
+  <h3>Grilles et bulletins de salaire</h3>
+  <div class="flow"><span>Grille / période</span><b>›</b><span>Préparer</span><b>›</b><span>Examiner</span><b>›</b><span>Approuver / rejeter</span><b>›</b><span>Payer</span></div>
+  <p>Les parcours agents et employés sont séparés. Avant préparation, vérifiez la période, les personnes éligibles, les commissions et les déductions/avances applicables. Examinez l’aperçu et le bulletin. Les actions d’approbation, de rejet et de paiement sont distinctes : le paiement ne doit intervenir qu’après approbation et rapprochement autorisé.</p>
+  <h3>Avances sur salaire et prêts au personnel</h3><p>Ces deux parcours sont gérés séparément. Le prêt au personnel permet aussi la consultation et, selon l’état, la modification ou la suppression d’une demande en attente. Pour une avance ou un prêt, contrôlez l’employé/agent, le montant, le calendrier, le statut, l’approbateur et les retenues prévues. N’effectuez le décaissement que sur une demande approuvée et dans la caisse autorisée.</p>
+  <div class="callout danger"><strong>Confidentialité RH :</strong> données de salaire, prêts et avances sont sensibles. Limitez l’accès au besoin professionnel, évitez les exports non nécessaires et ne partagez pas un bulletin par un canal personnel.</div>
+  <h3>Vérifications avant paiement</h3><ul class="checklist"><li>La personne et la période sont correctes.</li><li>Le bulletin/échéancier a été vérifié.</li><li>Les retenues et remboursements sont rapprochés.</li><li>L’approbation requise est enregistrée.</li><li>Le paiement est effectué par une personne habilitée et justifié.</li></ul>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 9 · Gouvernance</div><h2>Commissions, utilisateurs, rôles et audit</h2>
+  <h3>Commissions agents</h3><p>Les commissions sont consultées dans les vues « À valider » et « Historique ». Selon les droits, un compte peut créer un bonus, approuver ou refuser une commission, traiter des éléments en lot et consulter les paiements. Contrôlez l’agent, la période, le cycle/référence, le motif et la preuve de paiement avant décision; vérifiez ensuite l’état obtenu.</p>
+  <h3>Utilisateurs et rôles</h3><ol><li>Créez un utilisateur nominatif avec le rôle requis et un accès individuel.</li><li>Attribuez les permissions strictement nécessaires : consultation, création, mise à jour, suppression, validation, décaissement, paiement ou export.</li><li>Vérifiez l’effet de chaque droit sur les modules et actions visibles.</li><li>Révisez régulièrement les droits lors d’un changement de fonction, départ ou délégation temporaire.</li></ol>
+  <p>Les groupes de permissions couvrent les opérations terrain, la trésorerie/comptabilité, les ressources humaines et l’administration/sécurité. Attribuer une permission d’approbation ou de paiement n’équivaut pas à une simple permission de consultation.</p>
+  <h3>Journaux d’audit</h3><p>Les journaux distinguent l’activité des utilisateurs admin et des agents. Utilisez-les pour enquêter sur un accès, une opération ou une anomalie. Un export d’audit nécessite le droit correspondant. Les journaux constituent une piste de contrôle : ne les modifiez pas et conservez les extractions dans un espace protégé.</p>
+  <table><thead><tr><th>Besoin</th><th>Action de contrôle</th></tr></thead><tbody><tr><td>Un menu est absent</td><td>Vérifier le rôle et la permission ciblée; ne pas accorder un rôle plus large sans motif.</td></tr><tr><td>Un compte a changé de poste</td><td>Réviser les droits, retirer ceux devenus inutiles et garder une trace de la décision.</td></tr><tr><td>Activité suspecte</td><td>Préserver les journaux, noter période/compte, alerter l’autorité désignée.</td></tr></tbody></table>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 10 · Mise en pratique</div><h2>Contrôles de fin de journée</h2>
+  <h3>Routine de supervision</h3>
+  <ul class="checklist"><li>Les lots agents en attente sont examinés et suivis.</li><li>Les rejets contiennent un motif exploitable et ont été communiqués.</li><li>Les sessions de caisse ont été rapprochées et clôturées par le rôle habilité.</li><li>Les opérations financières concordent avec les pièces, reçus et journaux.</li><li>Les demandes de crédit, avances et prêts ont le statut et l’approbation appropriés.</li><li>Les dossiers RH et commissions sont traités avec accès limité.</li><li>Les exports de données sont justifiés, protégés et supprimés selon la politique interne.</li><li>Les anomalies et incidents sont consignés et escaladés.</li></ul>
+  <h3>Exercice de formation</h3>
+  <ol><li>Sur un environnement de formation, recherchez un client fictif et confirmez son carnet.</li><li>Ouvrez le détail d’un lot de synchronisation de démonstration et rapprochez les totaux avec un rapport fictif.</li><li>Expliquez les critères qui justifieraient l’approbation ou le rejet, sans prendre de décision sur des données de production.</li><li>Simulez l’ouverture puis la clôture d’une caisse d’exercice avec un écart documenté.</li><li>Créez un rôle de démonstration à permissions limitées et montrez comment vérifier les droits accordés.</li></ol>
+  <div class="callout caution"><strong>Utiliser exclusivement les comptes et données de formation.</strong> Ne pas effectuer de paiement, approbation ou changement de permission réel dans le cadre d’un exercice.</div>
+  <h3>Questions de validation</h3>
+  <ol><li>Pourquoi l’approbation d’un lot doit-elle suivre un rapprochement ?</li><li>Quelle différence entre le solde théorique et le solde physique de clôture ?</li><li>Pourquoi approbation, décaissement et paiement sont-ils séparés ?</li><li>Comment réagir lorsqu’un menu n’est pas visible ?</li><li>Quelles précautions prendre avec un export de clients ou de paie ?</li></ol>
+  <p class="answer"><strong>Réponses attendues :</strong> pour fiabiliser les données validées; le théorique est calculé des mouvements espèces, le physique est compté; chaque étape est un acte distinct limité par les droits et contrôles; vérifier la permission avant de demander une attribution justifiée; limiter le périmètre, protéger le fichier et ne le partager que par un canal autorisé.</p>
+  <h3>Validation de la formation</h3><p>Nom : __________________________________ &nbsp;&nbsp; Date : ________________</p><p>Formateur : ______________________________ &nbsp;&nbsp; Validation : __________</p>
+  <div class="footer-note">Nana Eco · Guide Administration · Édition 1.1 · Ce manuel décrit les parcours visibles dans la version de référence; la politique interne, les délégations et règles comptables en vigueur prévalent.</div>
+</section>
+</body>
+</html>

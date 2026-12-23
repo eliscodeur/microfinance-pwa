@@ -133,24 +133,24 @@ class SyncController extends Controller
     public function store(Request $request): JsonResponse
     {
         $request->validate([
-            'matricule' => ['required', 'string', 'max:64'],
-            'sync_uuid' => ['required', 'string', 'max:191'],
-            'cycles'    => ['nullable', 'array', 'max:500'],
-            'cycles.*.cycle_uid' => ['required', 'string', 'max:191'],
-            'cycles.*.carnet_id' => ['required', 'integer', 'exists:carnets,id'],
-            'cycles.*.client_id' => ['required', 'integer', 'exists:clients,id'],
+            'matricule'                   => ['required', 'string', 'max:64'],
+            'sync_uuid'                   => ['required', 'string', 'max:191'],
+            'cycles'                      => ['nullable', 'array', 'max:500'],
+            'cycles.*.cycle_uid'          => ['required', 'string', 'max:191'],
+            'cycles.*.carnet_id'          => ['required', 'integer', 'exists:carnets,id'],
+            'cycles.*.client_id'          => ['required', 'integer', 'exists:clients,id'],
             'cycles.*.montant_journalier' => ['required', 'numeric', 'min:1'],
-            'cycles.*.statut' => ['nullable', 'in:en_cours,termine,annule'],
-            'collectes' => ['nullable', 'array', 'max:2000'],
-            'collectes.*.collecte_uid' => ['required', 'string', 'max:191'],
-            'collectes.*.cycle_uid' => ['required', 'string', 'max:191'],
-            'collectes.*.client_id' => ['required', 'integer', 'exists:clients,id'],
-            'collectes.*.montant' => ['required', 'numeric', 'min:1'],
-            'collectes.*.pointage' => ['required', 'integer', 'min:1', 'max:31'],
-            'collectes.*.date_saisie' => ['required', 'date'],
-            'agents' => ['nullable', 'array', 'max:1'],
-            'agents.*.id' => ['required', 'integer'],
-            'agents.*.pin_hash' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/i'],
+            'cycles.*.statut'             => ['nullable', 'in:en_cours,termine,annule'],
+            'collectes'                   => ['nullable', 'array', 'max:2000'],
+            'collectes.*.collecte_uid'    => ['required', 'string', 'max:191'],
+            'collectes.*.cycle_uid'       => ['required', 'string', 'max:191'],
+            'collectes.*.client_id'       => ['required', 'integer', 'exists:clients,id'],
+            'collectes.*.montant'         => ['required', 'numeric', 'min:1'],
+            'collectes.*.pointage'        => ['required', 'integer', 'min:1', 'max:31'],
+            'collectes.*.date_saisie'     => ['required', 'date'],
+            'agents'                      => ['nullable', 'array', 'max:1'],
+            'agents.*.id'                 => ['required', 'integer'],
+            'agents.*.pin_hash'           => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/i'],
         ]);
 
         $agent = $request->user()?->agent;
@@ -164,7 +164,7 @@ class SyncController extends Controller
         if (! hash_equals((string) $agent->code_agent, (string) $request->matricule)) {
             return response()->json([
                 'success' => false,
-                'code' => 'account_mismatch',
+                'code'    => 'account_mismatch',
                 'message' => 'La session serveur ne correspond pas au compte local.',
             ], 403);
         }
@@ -198,8 +198,8 @@ class SyncController extends Controller
             }
         }
 
-        $cycles = $request->input('cycles', []);
-        $collectes = $request->input('collectes', []);
+        $cycles          = $request->input('cycles', []);
+        $collectes       = $request->input('collectes', []);
         $submittedCycles = collect($cycles)->keyBy('cycle_uid');
 
         foreach ($cycles as $cycleData) {
@@ -214,10 +214,10 @@ class SyncController extends Controller
 
         foreach ($collectes as $collecteData) {
             $cycleUid = $collecteData['cycle_uid'];
-            $cycle = Cycle::where('cycle_uid', $cycleUid)
+            $cycle    = Cycle::where('cycle_uid', $cycleUid)
                 ->where('agent_id', $agent->id)
                 ->first();
-            $newCycle = $submittedCycles->get($cycleUid);
+            $newCycle      = $submittedCycles->get($cycleUid);
             $cycleClientId = $cycle?->client_id ?? ($newCycle['client_id'] ?? null);
 
             if (! $cycleClientId || (int) $cycleClientId !== (int) $collecteData['client_id']) {
@@ -370,8 +370,8 @@ class SyncController extends Controller
         $matricule = request()->query('matricule');
         if ($matricule && ! hash_equals((string) $agent->code_agent, (string) $matricule)) {
             return response()->json([
-                'status' => 'forbidden',
-                'code' => 'account_mismatch',
+                'status'  => 'forbidden',
+                'code'    => 'account_mismatch',
                 'message' => 'La session serveur ne correspond pas au compte local.',
             ], 403);
         }
@@ -406,7 +406,7 @@ class SyncController extends Controller
         if ($matricule && ! hash_equals((string) $agent->code_agent, (string) $matricule)) {
             return response()->json([
                 'success' => false,
-                'code' => 'account_mismatch',
+                'code'    => 'account_mismatch',
                 'message' => 'La session serveur ne correspond pas au compte local.',
             ], 403);
         }
@@ -425,7 +425,7 @@ class SyncController extends Controller
 
         DB::transaction(function () use ($batch) {
             $batch->update([
-                'status' => 'cancelled',
+                'status'       => 'cancelled',
                 'cancelled_at' => now(),
             ]);
         });

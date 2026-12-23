@@ -247,13 +247,13 @@
 
         if (modalEl && typeof bootstrap !== 'undefined') {
             pinModalInstance = new bootstrap.Modal(modalEl, {
-                backdrop: 'static', 
+                backdrop: 'static',
                 keyboard: false
             });
         }
     });
 
-    // Fonction pour afficher/masquer le mot de passe (Rattachée à window pour rester globale)
+    // Fonction pour afficher/masquer le mot de passe
     window.togglePassword = function() {
         const passInput = document.getElementById('password');
         const icon = document.getElementById('toggle-icon');
@@ -781,7 +781,7 @@
         });
 
         if (isConfirmed && deferredPrompt) {
-            // 1. On sauvegarde l'instance localement et on VIDE immédiatement la variable globale
+            // On sauvegarde l'instance localement et on VIDE immédiatement la variable globale
             // Cela empêche toute autre fonction ou événement de ré-utiliser le même prompt
             const promptEvent = deferredPrompt;
             deferredPrompt = null;
@@ -825,7 +825,7 @@
         deferredPrompt = null;
         // Option 1 : Modifier le DOM pour afficher un message d'instruction clair
         const container = document.getElementById(
-        'my-app-container'); // Assurez-vous d'avoir un conteneur principal avec cet ID
+        'my-app-container');
         if (container) {
             container.innerHTML = `
                 <div class="text-center py-5 px-3">

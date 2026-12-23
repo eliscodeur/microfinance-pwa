@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nana Eco | Guide Agent de terrain</title>
+<style>
+@page { size: A4; margin: 18mm 17mm 19mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #233238; font: 10.5pt/1.55 "Segoe UI", Arial, sans-serif; }
+h1,h2,h3 { color: #123f49; line-height: 1.2; }
+h1 { font-size: 30pt; margin: 0 0 12px; }
+h2 { font-size: 21pt; margin: 0 0 13px; }
+h3 { font-size: 13pt; margin: 18px 0 7px; }
+p { margin: 6px 0 10px; }
+ul,ol { padding-left: 21px; margin: 6px 0 12px; }
+li { margin: 3px 0; }
+.cover { height: 255mm; padding: 22mm 15mm; color: white; background: linear-gradient(145deg,#123f49,#1a625e 70%,#78b13f); position: relative; break-after: page; page-break-after: always; }
+.cover .brand { font-size: 13pt; letter-spacing: 3px; font-weight: 700; }
+.cover .rule { width: 54px; height: 4px; background: #a7d56f; margin: 30mm 0 12mm; }
+.cover h1 { color: white; max-width: 145mm; }
+.cover .sub { font-size: 15pt; max-width: 135mm; color: #e8f3ed; }
+.cover .meta { position: absolute; bottom: 23mm; left: 15mm; color: #e3eee8; font-size: 10pt; }
+.cover .pill { display: inline-block; margin-top: 12mm; border: 1px solid #c1e19a; border-radius: 20px; padding: 6px 14px; color: #f5ffe9; }
+.page { break-before: auto; }
+.eyebrow { color: #62943e; font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 1.7px; margin-bottom: 8px; }
+.lead { font-size: 12pt; color: #50636a; }
+.callout { border-left: 4px solid #78b13f; background: #f1f7ed; padding: 11px 14px; margin: 13px 0; }
+.caution { border-left-color: #df9b32; background: #fff7e8; }
+.danger { border-left-color: #c94f4f; background: #fff0ef; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.card { border: 1px solid #dfe8e5; border-radius: 9px; padding: 11px 13px; background: #fbfdfc; }
+.card h3 { margin-top: 0; }
+.step { display: flex; gap: 10px; margin: 10px 0; }
+.num { flex: 0 0 24px; height: 24px; border-radius: 50%; text-align: center; padding-top: 2px; color: #fff; background: #1a625e; font-weight: 700; }
+.flow { display: flex; gap: 6px; align-items: stretch; margin: 14px 0; }
+.flow span { flex: 1; background: #edf4f1; border-radius: 7px; padding: 9px 5px; text-align: center; font-weight: 600; color: #174e50; }
+.flow b { align-self: center; color: #78b13f; }
+.mock { border: 1px solid #cddbd6; border-radius: 14px; max-width: 115mm; margin: 12px auto; overflow: hidden; background: #f7faf9; }
+.mock-top { padding: 10px 14px; color: white; background: #134e5e; font-weight: 700; }
+.mock-body { padding: 12px; }
+.mock-row { padding: 9px 10px; margin: 6px 0; background: white; border: 1px solid #e4ebe8; border-radius: 7px; }
+.screen-capture { max-width: 105mm; margin: 12px auto; overflow: hidden; border: 1px solid #cbd9d4; border-radius: 16px; background: #f7faf9; box-shadow: 0 4px 14px rgba(18,63,73,.08); }
+.screen-head { padding: 10px 14px; color: #fff; background: #134e5e; font-weight: 700; }
+.screen-body { padding: 13px; }
+.screen-label { display: block; margin: 9px 0 4px; color: #64757b; font-size: 8pt; font-weight: 700; }
+.screen-input { padding: 9px 10px; border: 1px solid #dce5e1; border-radius: 8px; background: #fff; color: #31464c; }
+.screen-button { margin-top: 9px; padding: 9px 10px; border-radius: 8px; background: #134e5e; color: #fff; text-align: center; font-size: 8.5pt; font-weight: 700; }
+.screen-button.secondary { border: 1px solid #cbd9d4; background: #fff; color: #134e5e; }
+.screen-note { padding: 9px 10px; border-radius: 8px; background: #edf4f1; color: #315d57; font-size: 8.5pt; }
+.screen-caption { padding: 0 12px 10px; color: #65777d; text-align: center; font-size: 8pt; }
+.pin-dots { padding: 12px 6px; color: #134e5e; text-align: center; font-size: 18pt; letter-spacing: 8px; }
+.mock-kpi { display: inline-block; width: 31%; margin: 1%; padding: 10px 5px; background: #fff; border-radius: 8px; text-align: center; font-size: 8pt; }
+.mock-kpi strong { display: block; color: #1a625e; font-size: 13pt; }
+.small { font-size: 8.5pt; color: #65777d; }
+.toc li { padding: 5px 0; border-bottom: 1px dotted #cbd6d2; }
+.checklist { list-style: none; padding: 0; }
+.checklist li::before { content: "□"; font-size: 13pt; color: #4b8d45; margin-right: 9px; }
+.answer { color: #53686e; font-size: 9pt; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 9.5pt; }
+th { color: white; background: #174e50; text-align: left; }
+th,td { border: 1px solid #dbe4e1; padding: 7px 8px; vertical-align: top; }
+tr:nth-child(even) td { background: #f6f9f8; }
+.footer-note { margin-top: 20px; padding-top: 8px; border-top: 1px solid #dce5e1; font-size: 8pt; color: #718187; }
+@media print { a { color: inherit; text-decoration: none; } }
+</style>
+</head>
+<body>
+<header class="cover">
+  <div class="brand">NANA ECO <span style="font-weight:400">| MICROFINANCE</span></div>
+  <div class="rule"></div>
+  <div class="eyebrow" style="color:#d5ebbf">Guide pratique de terrain</div>
+  <h1>Agent de terrain</h1>
+  <p class="sub">Guide de formation et d’utilisation de l’application mobile Nana Eco</p>
+  <span class="pill">Apprendre · pratiquer · vérifier</span>
+  <div class="meta">Édition 1.1 · 12 décembre 2026<br>Document pédagogique — exemples fictifs</div>
+</header>
+
+<section class="page">
+  <div class="eyebrow">Bienvenue</div>
+  <h2>Préface</h2>
+  <p class="lead">L’agent de terrain représente le lien quotidien entre Nana Eco et ses clients. Une saisie exacte, une explication claire au client et une synchronisation régulière protègent à la fois l’épargne, les opérations et la qualité du suivi.</p>
+  <p>Ce guide accompagne l’agent avant, pendant et après sa tournée. Il ne remplace ni les règles internes de caisse ni les consignes de son responsable. Il explique les parcours repérés dans l’application actuelle : recherche client, consultation des carnets et cycles, pointage des collectes, suivi des commissions et envoi des données.</p>
+  <div class="callout"><strong>Promesse de formation :</strong> à la fin du guide, vous saurez préparer votre appareil, retrouver un client, effectuer et contrôler un pointage, reconnaître les données en attente et transmettre votre activité sans effacer les informations locales.</div>
+  <h3>Pour qui ?</h3>
+  <p>Les agents autorisés à utiliser l’espace mobile/PWA. Les libellés, données visibles et actions disponibles peuvent varier selon le compte, l’appareil et les droits attribués.</p>
+  <h3>Repères d’utilisation</h3>
+  <div class="grid">
+    <div class="card"><h3>Avant une tournée</h3><p>Vérifier l’accès, la date, la connexion et les données locales du portefeuille.</p></div>
+    <div class="card"><h3>Pendant la tournée</h3><p>Confirmer l’identité et le carnet avant toute opération; annoncer le montant au client.</p></div>
+    <div class="card"><h3>Après une opération</h3><p>Contrôler la ligne enregistrée et conserver tout reçu ou justificatif remis.</p></div>
+    <div class="card"><h3>À la fin de journée</h3><p>Synchroniser dès qu’une connexion fiable est disponible et suivre le statut d’envoi.</p></div>
+  </div>
+  <h3>Sommaire</h3>
+  <ol class="toc">
+    <li>Connexion, PIN et accès hors ligne</li><li>Accueil et recherche d’un client</li>
+    <li>Fiche client, carnet et cycle</li><li>Enregistrer un pointage</li>
+    <li>Consulter, corriger cycles et collectes</li><li>Synchroniser sans perdre ses données</li>
+    <li>Consulter les commissions et statistiques</li><li>Incidents fréquents</li>
+    <li>Mise en situation et validation des acquis</li>
+  </ol>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 1 · Connexion</div><h2>Connexion, PIN et accès hors ligne</h2>
+  <p class="lead">L’application distingue le mot de passe serveur, utilisé pour authentifier le compte en ligne, du PIN à quatre chiffres, utilisé pour déverrouiller le profil local sur l’appareil.</p>
+  <h3>Première connexion sur un appareil</h3>
+  <div class="step"><span class="num">1</span><div>Ouvrez la page Agent avec une connexion Internet, saisissez votre matricule et votre mot de passe serveur, puis choisissez <strong>Se connecter</strong>.</div></div>
+  <div class="step"><span class="num">2</span><div>Si aucun PIN n’est encore configuré pour le compte, choisissez un PIN personnel composé d’exactement quatre chiffres et enregistrez-le. Ce PIN protège l’accès local; ne le partagez pas.</div></div>
+  <div class="step"><span class="num">3</span><div>Si le compte possède déjà un PIN, le serveur demande ce PIN pour valider l’appareil. Sur un appareil déjà configuré, le bouton principal ouvre normalement l’accès local; pour utiliser le mot de passe serveur, choisissez d’abord <strong>Se connecter au serveur pour synchroniser</strong>. Un PIN oublié ne se remplace pas par un nouveau mot de passe : contactez l’administration habilitée.</div></div>
+  <div class="step"><span class="num">4</span><div>Laissez l’initialisation se terminer. Lorsqu’aucun client n’est encore stocké sur l’appareil, l’application peut télécharger le portefeuille initial depuis le serveur. Vérifiez le nom de l’agent et la liste des clients avant la tournée.</div></div>
+  <div class="screen-capture">
+    <div class="screen-head">Espace Agent · Connexion</div>
+    <div class="screen-body">
+      <span class="screen-label">MATRICULE</span><div class="screen-input">NEC-00000 · exemple fictif</div>
+      <span class="screen-label">MOT DE PASSE SERVEUR</span><div class="screen-input">••••••••</div>
+      <div class="screen-button">SE CONNECTER</div>
+      <div class="screen-note" style="margin-top:9px">Première connexion : Internet requis pour configurer l’appareil.</div>
+    </div>
+    <div class="screen-caption">Écran illustré d’après l’interface actuelle · identifiants fictifs · pas de capture d’un compte réel.</div>
+  </div>
+  <div class="screen-capture">
+    <div class="screen-head">Nouveau Code PIN</div>
+    <div class="screen-body">
+      <div class="screen-note">Choisissez 4 chiffres pour sécuriser vos collectes hors ligne.</div>
+      <div class="pin-dots">● ● ● ●</div>
+      <div class="screen-button">ENREGISTRER</div>
+    </div>
+    <div class="screen-caption">Le PIN est masqué pendant la saisie; l’exemple ne montre aucun code utilisable.</div>
+  </div>
+  <h3>Retrouver l’accès local</h3>
+  <p>Après une configuration réussie, saisissez le matricule puis le PIN local. Le bouton de déverrouillage local ouvre l’espace sans demander le mot de passe serveur, y compris sans réseau si l’autorisation locale est toujours valide.</p>
+  <div class="screen-capture">
+    <div class="screen-head">Espace Agent · Accès local</div>
+    <div class="screen-body">
+      <span class="screen-label">MATRICULE</span><div class="screen-input">NEC-00000 · exemple fictif</div>
+      <span class="screen-label">PIN LOCAL</span><div class="screen-input">••••</div>
+      <div class="screen-button">DÉVERROUILLER AVEC MON PIN LOCAL</div>
+      <div class="screen-button secondary">SE CONNECTER AU SERVEUR POUR SYNCHRONISER</div>
+    </div>
+    <div class="screen-caption">Les deux actions sont séparées : l’accès local ne transmet pas les opérations au serveur.</div>
+  </div>
+  <div class="screen-capture">
+    <div class="screen-head">Vérification du code PIN</div>
+    <div class="screen-body">
+      <div class="screen-note">Entrez le PIN à 4 chiffres déjà associé au compte pour valider cet appareil.</div>
+      <div class="pin-dots">● ● ● ●</div>
+      <div class="screen-button">VALIDER</div>
+    </div>
+    <div class="screen-caption">Ce contrôle peut suivre une connexion avec le mot de passe serveur; il ne crée pas un nouveau PIN.</div>
+  </div>
+  <div class="callout caution"><strong>Autorisation hors ligne :</strong> l’accès local est autorisé pour une durée maximale de sept jours après validation en ligne. Reconnectez-vous au serveur pour renouveler cette autorisation; si elle expire, le PIN seul ne suffit plus.</div>
+  <h3>Cas d’erreur à reconnaître</h3>
+  <table><thead><tr><th>Situation</th><th>Réponse sûre</th></tr></thead><tbody>
+  <tr><td>Première connexion sans Internet</td><td>Impossible de créer le profil local sur cet appareil : rétablissez Internet et connectez-vous au serveur.</td></tr>
+  <tr><td>PIN local incorrect</td><td>Vérifiez le matricule et ressaisissez le PIN. Après cinq échecs, l’accès local est bloqué pendant deux minutes.</td></tr>
+  <tr><td>Mot de passe serveur refusé</td><td>Vérifiez les identifiants auprès du responsable. Un refus explicite ne bascule pas automatiquement vers le PIN local.</td></tr>
+  <tr><td>Autorisation locale expirée</td><td>Connectez-vous au serveur avec votre mot de passe pour renouveler l’accès hors ligne.</td></tr>
+  <tr><td>Horloge de l’appareil incorrecte ou compte désactivé</td><td>Vérifiez la date/heure et contactez l’administration; ne tentez pas de contourner le contrôle.</td></tr>
+  </tbody></table>
+  <div class="screen-capture">
+    <div class="screen-head">Accès local · PIN incorrect</div>
+    <div class="screen-body">
+      <div class="screen-note" style="background:#fff0ef;color:#8c3434"><strong>PIN local incorrect.</strong> Vérifiez votre code et réessayez.</div>
+      <div class="mock-row">Après cinq tentatives échouées : accès temporairement verrouillé pendant 2 minutes.</div>
+    </div>
+    <div class="screen-caption">Illustration pédagogique du message d’erreur; aucun PIN ni compte réel.</div>
+  </div>
+  <div class="callout danger"><strong>Protection des données :</strong> verrouillez l’appareil, ne prêtez pas votre session et ne videz pas le cache ni le stockage du navigateur tant que des opérations attendent d’être envoyées.</div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 1 · Préparation</div><h2>Changer le PIN et préparer la tournée</h2>
+  <h3>Modifier le PIN depuis Sécurité</h3>
+  <div class="step"><span class="num">1</span><div>Ouvrez le menu puis <strong>Sécurité</strong>. Choisissez un code différent de l’ancien.</div></div>
+  <div class="step"><span class="num">2</span><div>Remplissez <strong>Ancien code PIN</strong>, <strong>Nouveau code PIN</strong> et <strong>Confirmer le nouveau PIN</strong>.</div></div>
+  <div class="step"><span class="num">3</span><div>Vérifiez qu’il y a quatre chiffres, que les deux nouveaux codes correspondent et qu’ils sont différents de l’ancien, puis appuyez sur <strong>Mettre à jour le PIN</strong>.</div></div>
+  <div class="screen-capture">
+    <div class="screen-head">Sécurité · Modifier le PIN</div>
+    <div class="screen-body">
+      <span class="screen-label">ANCIEN CODE PIN</span><div class="screen-input">••••</div>
+      <span class="screen-label">NOUVEAU CODE PIN</span><div class="screen-input">••••</div>
+      <span class="screen-label">CONFIRMER LE NOUVEAU PIN</span><div class="screen-input">••••</div>
+      <div class="screen-button">METTRE À JOUR LE PIN</div>
+    </div>
+    <div class="screen-caption">Écran illustré · les valeurs sont masquées et fictives.</div>
+  </div>
+  <div class="callout caution"><strong>À retenir :</strong> l’écran Sécurité met à jour le PIN conservé localement sur l’appareil et marque le profil agent comme à synchroniser. Le message de réussite confirme l’enregistrement local, pas la transmission serveur. Lorsque vous retrouvez une connexion fiable, ouvrez Sync et effectuez l’envoi; ne désinstallez pas l’application entre-temps.</div>
+  <h3>Contrôles avant le départ</h3>
+  <div class="step"><span class="num">1</span><div>Vérifiez le nom de l’agent et le portefeuille affiché.</div></div>
+  <div class="step"><span class="num">2</span><div>Sur un nouvel appareil, attendez que le chargement initial des clients et carnets soit terminé avant de partir en zone sans réseau.</div></div>
+  <div class="step"><span class="num">3</span><div>Vérifiez la batterie, l’espace disponible, la date/heure et la stabilité de l’application.</div></div>
+  <div class="step"><span class="num">4</span><div>Gardez le mot de passe serveur et le PIN secrets. En cas de PIN oublié, demandez la procédure de réinitialisation à l’administrateur habilité.</div></div>
+  <h3>Navigation principale</h3>
+  <div class="flow"><span>Accueil</span><b>›</b><span>Clients</span><b>›</b><span>Cycles</span><b>›</b><span>Collectes</span><b>›</b><span>Sync</span></div>
+  <p class="small">Les raccourcis du bas de l’écran donnent accès à Accueil, Clients, Gains et Sync. Le menu latéral ouvre notamment les listes de cycles et de collectes, les statistiques et les réglages de sécurité.</p>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 2 · Portefeuille</div><h2>Accueil et recherche d’un client</h2>
+  <p class="lead">L’accueil donne une vue rapide des opérations non encore synchronisées et permet de retrouver un client sans parcourir toute la liste.</p>
+  <h3>Lire l’accueil</h3>
+  <div class="mock">
+    <div class="mock-top">Nana Eco · Accueil</div>
+    <div class="mock-body">
+      <div class="mock-kpi"><strong>0 F</strong>Montant encaissé*</div><div class="mock-kpi"><strong>0</strong>Clients vus*</div><div class="mock-kpi"><strong>0</strong>Clients actifs</div>
+      <div class="mock-row">⌕ &nbsp; Nom, téléphone ou N° de livret</div>
+      <div class="mock-row">Résultats de recherche · client · carnet</div>
+    </div>
+  </div>
+  <p class="small">Schéma pédagogique de l’écran, non capture d’une base de production. *Les indicateurs de l’accueil correspondent aux données locales non synchronisées calculées par l’application.</p>
+  <h3>Rechercher un client</h3>
+  <div class="step"><span class="num">1</span><div>Depuis l’accueil ou l’onglet <strong>Clients</strong>, activez la recherche.</div></div>
+  <div class="step"><span class="num">2</span><div>Saisissez au moins deux caractères. La recherche de l’accueil accepte un nom, un prénom, un téléphone ou le début du numéro de carnet; la page Clients permet aussi de rechercher ces éléments.</div></div>
+  <div class="step"><span class="num">3</span><div>Vérifiez le nom complet et le téléphone avec le client. Si plusieurs résultats se ressemblent, ne choisissez pas au hasard.</div></div>
+  <div class="step"><span class="num">4</span><div>Ouvrez le client et confirmez le numéro du carnet avant d’accéder au pointage.</div></div>
+  <div class="callout caution"><strong>Aucun résultat ?</strong> Vérifiez l’orthographe, essayez le numéro sans espaces ou recherchez par carnet. Si le client reste absent, ne créez pas de doublon : vérifiez la synchronisation du portefeuille ou contactez votre responsable.</div>
+  <h3>Exercice rapide</h3><p>Retrouvez un client d’entraînement à partir de son téléphone, puis à partir du numéro de carnet. Comparez les deux chemins et vérifiez que le dossier affiché est bien le même.</p>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 3 · Dossier client</div><h2>Fiche, carnet et cycle</h2>
+  <p class="lead">Le carnet rattache les opérations d’épargne au bon client. Le cycle décrit une période de tontine suivie par l’application.</p>
+  <h3>Dans la liste Clients</h3>
+  <p>La liste locale permet de rechercher un client et indique les carnets associés. Ouvrez le dossier et vérifiez le nom, les carnets et le cycle correspondant. Un carnet peut avoir plusieurs cycles dans son historique.</p>
+  <h3>Comprendre les états</h3>
+  <table><thead><tr><th>Élément</th><th>À vérifier</th><th>Conduite à tenir</th></tr></thead><tbody>
+  <tr><td>Carnet</td><td>Numéro et client associé</td><td>Confirmer avec le support physique du client.</td></tr>
+  <tr><td>Cycle en cours</td><td>Mise journalière, progression et montant déjà pointé</td><td>Continuer le cycle actif; éviter d’en ouvrir un autre par erreur.</td></tr>
+  <tr><td>Cycle terminé</td><td>État de fin et éventuel retrait en attente</td><td>Ne pas assimiler « terminé » à « retiré »; suivre les indications de l’application et les règles locales.</td></tr>
+  <tr><td>Pas de cycle actif</td><td>Historique du carnet et possibilité d’en ouvrir un autre</td><td>Ne commencer qu’après accord du client et respect de la procédure d’agence.</td></tr>
+  </tbody></table>
+  <h3>Cycle arrivé à sa limite</h3>
+  <p>L’application peut bloquer l’ouverture d’un nouveau cycle lorsque le carnet a atteint le nombre maximal prévu par sa catégorie. Ce blocage est une règle de gestion : n’essayez pas de la contourner. Orientez le dossier vers l’administration.</p>
+  <div class="callout"><strong>Contrôle croisé :</strong> identité du client + numéro du carnet + cycle affiché. Ces trois repères doivent correspondre avant toute opération.</div>
+  <h3>Compétence visée</h3><p>Présenter au client son carnet et son cycle actif en expliquant la mise, le nombre de jours pointés et le nombre de jours restant, sans confondre une donnée locale avec une validation serveur.</p>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 4 · Opération terrain</div><h2>Enregistrer un pointage</h2>
+  <p class="lead">Un pointage peut être conservé localement sur l’appareil lorsque la connexion est indisponible. Il doit ensuite être envoyé et peut nécessiter un contrôle administratif.</p>
+  <h3>Procédure pas à pas</h3>
+  <div class="step"><span class="num">1</span><div>Ouvrez le client, choisissez le carnet concerné puis contrôlez le cycle actif, la mise journalière et la progression.</div></div>
+  <div class="step"><span class="num">2</span><div>Confirmez avec le client les jours réellement payés. Si plusieurs jours sont réglés ensemble, ajustez le nombre de jours avec les boutons +/−.</div></div>
+  <div class="step"><span class="num">3</span><div>Contrôlez le total affiché : <strong>mise journalière × nombre de jours</strong>. Exemple fictif : 500 FCFA × 2 jours = 1 000 FCFA.</div></div>
+  <div class="screen-capture">
+    <div class="screen-head">Pointage · Cycle en cours</div>
+    <div class="screen-body">
+      <div class="screen-note">Afi Exemple · carnet fictif 000-000 · mise : 500 F / jour</div>
+      <span class="screen-label">NOMBRE DE JOURS</span>
+      <div class="flow"><span>−</span><span>2 jours</span><span>+</span></div>
+      <div class="mock-row" style="text-align:center"><strong>Total à confirmer : 1 000 FCFA</strong></div>
+      <div class="screen-button">VALIDER LE POINTAGE</div>
+    </div>
+    <div class="screen-caption">Exemple d’une collecte de 2 jours; le plafond dépend du nombre de jours restant sur le cycle.</div>
+  </div>
+  <div class="step"><span class="num">4</span><div>Annoncez le montant au client et vérifiez le montant réellement reçu selon les procédures de caisse applicables à votre poste.</div></div>
+  <div class="step"><span class="num">5</span><div>Appuyez sur <strong>Valider le pointage</strong>, lisez le récapitulatif de confirmation et ne confirmez qu’après une dernière vérification.</div></div>
+  <div class="step"><span class="num">6</span><div>Vérifiez le nouveau total/progrès du cycle et la présence de l’opération dans la liste des collectes.</div></div>
+  <div class="callout danger"><strong>Une validation dans l’écran n’est pas une preuve de versement bancaire ni une validation administrative.</strong> Suivez les règles internes de réception des fonds et conservez les pièces requises. Ne validez jamais un montant supposé ou promis.</div>
+  <h3>Le cycle affiche « complet »</h3>
+  <p>Le parcours de pointage indique une limite de 31 jours. Quand cette limite est atteinte, l’application affiche le cycle comme complet et ne propose plus le pointage courant. Suivez la procédure d’agence pour clôturer et traiter le cycle; ne créez pas de saisie de remplacement.</p>
+  <h3>Avant de quitter le client</h3>
+  <ul class="checklist"><li>J’ai sélectionné le bon client et le bon carnet.</li><li>Le nombre de jours et le total sont confirmés.</li><li>La ligne est visible dans l’historique local des collectes.</li></ul>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 5 · Consultation</div><h2>Consulter les cycles et collectes</h2>
+  <h3>Liste des cycles</h3>
+  <p>La page <strong>Cycles</strong> regroupe les cycles par client et carnet. Utilisez la recherche pour retrouver un client. Vérifiez la date, le statut et les collectes liées au cycle. Les lignes locales peuvent inclure des opérations qui n’ont pas encore été synchronisées.</p>
+  <h3>Liste des collectes</h3>
+  <p>La page <strong>Collectes</strong> permet de chercher un client et de filtrer les opérations selon leur état d’envoi :</p>
+  <table><thead><tr><th>Filtre</th><th>Signification pratique</th></tr></thead><tbody>
+  <tr><td>À envoyer</td><td>Collectes conservées localement qui attendent une transmission.</td></tr>
+  <tr><td>Synchro</td><td>Collectes marquées comme synchronisées sur cet appareil.</td></tr>
+  <tr><td>Toutes</td><td>Vue d’ensemble des collectes locales correspondant à la recherche.</td></tr>
+  </tbody></table>
+  <div class="callout caution"><strong>Correction ou annulation :</strong> l’écran peut proposer des actions selon l’état de l’opération. Ne modifiez ou n’annulez une collecte qu’en suivant les règles de correction de l’organisation, avec motif et justificatif lorsque requis. Si l’opération a déjà été synchronisée, demandez l’aide du superviseur au lieu de créer une opération compensatoire vous-même.</div>
+  <h3>Contrôle de fin de tournée</h3>
+  <ol><li>Filtrez les collectes « À envoyer ».</li><li>Vérifiez les totaux et les clients concernés.</li><li>Comparez avec vos pièces ou votre relevé de terrain.</li><li>Traitez les anomalies avant l’envoi ou signalez-les à votre responsable.</li></ol>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 6 · Corrections</div><h2>Corriger ou annuler une collecte</h2>
+  <p class="lead">Les actions de correction et d’annulation sont disponibles dans la liste des collectes pour les lignes qui ne sont pas encore synchronisées. Elles exigent une justification.</p>
+  <h3>Retrouver une collecte à corriger</h3>
+  <div class="step"><span class="num">1</span><div>Ouvrez <strong>Collectes</strong>, cherchez le client et sélectionnez le filtre <strong>À envoyer</strong> si l’opération n’est pas encore transmise.</div></div>
+  <div class="step"><span class="num">2</span><div>Contrôlez le nom du client, le numéro du carnet, le nombre de jours, le montant et la date avant d’utiliser l’icône de modification ou d’annulation.</div></div>
+  <div class="screen-capture">
+    <div class="screen-head">Collectes · À envoyer</div>
+    <div class="screen-body">
+      <div class="screen-note">Afi Exemple · Carnet fictif 000-000</div>
+      <div class="mock-row"><strong>1 000 F</strong><br><span class="small">2 jours · aujourd’hui</span><span style="float:right">✎ &nbsp; ×</span></div>
+      <div class="screen-note">Les icônes de correction s’affichent pour les collectes locales à envoyer.</div>
+    </div>
+    <div class="screen-caption">Illustration avec données inventées; vérifiez toujours l’état et l’identité à l’écran.</div>
+  </div>
+  <h3>Modifier le pointage</h3>
+  <div class="step"><span class="num">1</span><div>Appuyez sur l’icône de modification. Ajustez le nombre de jours avec les boutons − et +; l’application montre le maximum restant du cycle et recalcule le montant automatiquement.</div></div>
+  <div class="step"><span class="num">2</span><div>Saisissez obligatoirement le <strong>Motif de la correction</strong>. Exemple : « reçu de caisse vérifié — le client avait réglé un jour, pas deux ».</div></div>
+  <div class="step"><span class="num">3</span><div>Relisez le nombre de jours et le nouveau total, puis appuyez sur <strong>Enregistrer</strong>. Vérifiez que la ligne mise à jour apparaît dans la liste.</div></div>
+  <div class="screen-capture">
+    <div class="screen-head">Modifier le pointage</div>
+    <div class="screen-body">
+      <span class="screen-label">NOMBRE DE JOURS · MAXIMUM RESTANT : 29</span>
+      <div class="flow"><span>−</span><span>1 jour</span><span>+</span></div>
+      <div class="mock-row" style="text-align:center"><strong>Total recalculé : 500 FCFA</strong></div>
+      <span class="screen-label">MOTIF DE LA CORRECTION · OBLIGATOIRE</span>
+      <div class="screen-input">Motif fictif, vérifié avec le reçu</div>
+      <div class="screen-button">ENREGISTRER</div>
+    </div>
+    <div class="screen-caption">Valeurs fictives · le motif de correction est obligatoire.</div>
+  </div>
+  <div class="callout caution"><strong>Effet sur le cycle :</strong> la progression et le statut du cycle sont recalculés à partir des collectes non annulées. Si le cumul retombe sous 31 jours, le cycle peut redevenir « en cours ».</div>
+  <h3>Annuler une collecte erronée</h3>
+  <div class="step"><span class="num">1</span><div>Appuyez sur l’icône d’annulation et saisissez un motif précis (maximum 500 caractères). Le motif est obligatoire.</div></div>
+  <div class="step"><span class="num">2</span><div>Relisez la confirmation « Annuler cette collecte ? ». Confirmez uniquement si la collecte sélectionnée et le motif sont exacts.</div></div>
+  <div class="screen-capture">
+    <div class="screen-head">Annuler cette collecte ?</div>
+    <div class="screen-body">
+      <span class="screen-label">MOTIF DE L’ANNULATION · OBLIGATOIRE</span>
+      <div class="screen-input" style="min-height:44px">Décrivez le fait vérifié</div>
+      <div class="flow"><span>Retour</span><span>Oui, annuler</span></div>
+    </div>
+    <div class="screen-caption">Ne confirmez pas avant d’avoir vérifié le client, le montant et le motif.</div>
+  </div>
+  <div class="step"><span class="num">3</span><div>L’opération est marquée comme annulée, n’est plus comptée comme collecte active et le cycle est recalculé. Vérifiez le résultat et signalez l’annulation selon la procédure de l’agence.</div></div>
+  <div class="callout danger"><strong>Collecte déjà synchronisée :</strong> si la ligne porte l’indicateur de synchronisation et ne propose plus les actions locales, ne créez pas une seconde collecte pour compenser. Contactez votre superviseur pour la correction administrative autorisée.</div>
+  <p class="small">Exemples de motif acceptables : faits vérifiés, date et référence utile. Ne saisissez pas de PIN, mot de passe ou information personnelle superflue dans le motif.</p>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 7 · Cycles</div><h2>Ouvrir, modifier et clôturer un cycle</h2>
+  <h3>Ouvrir un cycle sur un carnet</h3>
+  <div class="step"><span class="num">1</span><div>Ouvrez le carnet concerné. Le bouton d’ouverture n’est disponible que si aucun cycle n’est déjà actif pour ce carnet.</div></div>
+  <div class="step"><span class="num">2</span><div>Saisissez la mise journalière (minimum <strong>100 FCFA</strong>). Les raccourcis proposés sont 300, 500 et 1 000 FCFA; choisissez la valeur confirmée avec le client.</div></div>
+  <div class="step"><span class="num">3</span><div>Appuyez sur <strong>Ouvrir le cycle</strong>, relisez le montant affiché dans la confirmation, puis choisissez <strong>Oui, ouvrir</strong>.</div></div>
+  <div class="screen-capture">
+    <div class="screen-head">Nouveau cycle · Mise journalière</div>
+    <div class="screen-body">
+      <span class="screen-label">MISE JOURNALIÈRE (FCFA)</span><div class="screen-input" style="text-align:center;font-size:15pt;font-weight:700">300</div>
+      <div class="flow"><span>300 F</span><span>500 F</span><span>1 000 F</span></div>
+      <div class="screen-button">OUVRIR LE CYCLE</div>
+    </div>
+    <div class="screen-caption">Valeurs fictives · mise minimum : 100 FCFA · un seul cycle actif par carnet.</div>
+  </div>
+  <p>Le cycle et son montant sont conservés localement. Sa date de fin prévue est calculée à partir de la date de départ et du calendrier de collecte de l’application; vérifiez le statut affiché plutôt que de recalculer la date à la main.</p>
+  <h3>Modifier ou supprimer un cycle sans pointage</h3>
+  <p>Dans <strong>Cycles</strong>, recherchez le client puis vérifiez le carnet et le cycle. Les actions de modification et de suppression ne sont proposées que lorsque le cycle n’a aucun pointage.</p>
+  <ul>
+    <li><strong>Modifier :</strong> seul le montant journalier est modifiable dans cet écran; il doit rester d’au moins 100 FCFA. Enregistrez puis vérifiez le nouveau montant.</li>
+    <li><strong>Supprimer :</strong> une confirmation prévient que le cycle et ses paramètres seront effacés de l’appareil. Cette suppression n’a pas de bouton d’annulation dans la liste.</li>
+  </ul>
+  <div class="screen-capture">
+    <div class="screen-head">Modifier le cycle</div>
+    <div class="screen-body">
+      <span class="screen-label">MONTANT JOURNALIER (F)</span><div class="screen-input" style="text-align:center;font-size:15pt;font-weight:700">500</div>
+      <div class="screen-note" style="margin-top:8px">Minimum : 100 F</div>
+      <div class="flow"><span>Annuler</span><span>Enregistrer</span></div>
+    </div>
+    <div class="screen-caption">La modification est proposée uniquement pour un cycle sans pointage.</div>
+  </div>
+  <div class="callout danger"><strong>Avant une suppression :</strong> ne supprimez jamais un cycle contenant un pointage. Si l’état de synchronisation est incertain ou si le cycle a déjà été transmis, arrêtez-vous et demandez l’avis du superviseur avant toute action.</div>
+  <h3>Suivre le pointage et clôturer</h3>
+  <p>À chaque collecte, confirmez les jours réglés et le total (mise × jours). Le nombre de jours est limité au solde restant pour atteindre 31 pointages sur le cycle. À 31, le cycle passe automatiquement à l’état terminé et affiche un bilan.</p>
+  <p>Une clôture manuelle est aussi proposée depuis le parcours de pointage. Elle met fin aux pointages de ce cycle : contrôlez le carnet et confirmez uniquement sur instruction conforme à la procédure de l’agence.</p>
+  <div class="flow"><span>Cycle ouvert</span><b>›</b><span>Pointages enregistrés</span><b>›</b><span>31 jours ou clôture</span><b>›</b><span>Cycle terminé</span></div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 8 · Transmission</div><h2>Synchroniser sans perdre ses données</h2>
+  <p class="lead">La PWA stocke une partie des données sur l’appareil. La synchronisation transmet les opérations au serveur; un lot peut ensuite être soumis à validation par l’administration.</p>
+  <div class="flow"><span>Saisie locale</span><b>›</b><span>Envoi</span><b>›</b><span>Lot reçu</span><b>›</b><span>Contrôle admin</span></div>
+  <div class="mock">
+    <div class="mock-top">Synchronisation</div><div class="mock-body">
+      <div class="mock-row">État réseau : En ligne / Hors ligne</div>
+      <div class="mock-row">Nouveaux cycles · Collectes réalisées · Montant total</div>
+      <div class="mock-row" style="background:#e5f3e7;color:#235a36;text-align:center;font-weight:700">SYNCHRONISER MAINTENANT</div>
+      <div class="mock-row">Derniers envois · Statut et date</div>
+    </div>
+  </div>
+  <p class="small">Schéma pédagogique de l’écran, non capture d’une base de production.</p>
+  <h3>Procédure recommandée</h3>
+  <div class="step"><span class="num">1</span><div>Connectez-vous à un réseau fiable, puis ouvrez <strong>Sync</strong>.</div></div>
+  <div class="step"><span class="num">2</span><div>Lisez l’état réseau, le nombre de nouveaux cycles, le nombre de collectes et le montant total à envoyer.</div></div>
+  <div class="step"><span class="num">3</span><div>Comparez ces compteurs à votre fin de tournée. Si un total est inattendu, vérifiez les listes avant de transmettre.</div></div>
+  <div class="step"><span class="num">4</span><div>Appuyez une seule fois sur <strong>Synchroniser maintenant</strong>, confirmez dans la fenêtre, puis laissez l’application suivre le lot. Ne relancez pas l’envoi de façon répétée.</div></div>
+  <div class="step"><span class="num">5</span><div>Consultez les derniers envois et leur état. Un lot « en attente de validation » est arrivé au contrôle mais n’est pas encore finalisé.</div></div>
+  <div class="callout caution"><strong>Synchronisation automatique :</strong> le retour du réseau actualise l’indicateur de connexion, mais ne déclenche pas l’envoi des nouvelles collectes. Lorsque le réseau revient, ouvrez Sync et lancez vous-même l’envoi avec le bouton. L’application reprend automatiquement le suivi d’un lot déjà envoyé mais dont la validation a été interrompue; elle ne remplace pas l’envoi manuel des nouvelles opérations.</div>
+  <h3>Initialisation et suivi automatique</h3>
+  <ul>
+    <li>Après une connexion serveur, si la base locale ne contient encore aucun client, l’écran Sync peut charger les données initiales depuis le serveur.</li>
+    <li>Après un envoi manuel, l’application suit l’état du lot et attend la décision administrative. Si ce suivi est interrompu, il peut reprendre lorsque l’écran Sync est rouvert avec Internet.</li>
+    <li>Le suivi d’un lot déjà soumis et la mise à jour de l’état réseau sont automatiques; la transmission de nouvelles collectes ne l’est pas.</li>
+  </ul>
+  <h3>Hors connexion</h3><p>Continuez uniquement les opérations locales que l’application autorise. Le réseau revient : vérifiez l’indicateur, ouvrez Sync et transmettez les données manuellement. En cas d’appareil perdu, cassé ou de stockage instable, prévenez immédiatement le responsable; ne réinstallez pas l’application sans instruction.</p>
+  <div class="callout danger"><strong>Ne videz pas le cache, les données du site ou le stockage du navigateur</strong> tant qu’une opération est en attente. L’avertissement affiché dans l’application signale que le navigateur ne garantit pas la conservation de ces données.</div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 9 · Suivi personnel</div><h2>Commissions et statistiques</h2>
+  <h3>Mes commissions</h3>
+  <p>La page <strong>Gains</strong> présente un relevé par mois : commission retenue pour le salaire, commissions attribuées, commissions versées et sommes restant à percevoir. Les onglets distinguent le détail du mois et les commissions encore dues.</p>
+  <table><thead><tr><th>Libellé à l’écran</th><th>Lecture</th></tr></thead><tbody>
+  <tr><td>Attribuées ce mois</td><td>Commissions datées du mois sélectionné, selon la date d’attribution.</td></tr>
+  <tr><td>Versées ce mois</td><td>Commissions dont la date de versement appartient au mois.</td></tr>
+  <tr><td>À percevoir</td><td>Commissions attribuées mais pas encore versées, toutes périodes confondues.</td></tr>
+  <tr><td>Intégrée à la paie</td><td>Commission marquée comme incluse dans un salaire; vérifier le bulletin correspondant.</td></tr>
+  </tbody></table>
+  <p class="small">La commission de cycle retenue pour la base salariale est distincte du total attribué pendant le mois. En cas d’écart, utilisez les références de cycle/versement et sollicitez le service compétent.</p>
+  <h3>Statistiques</h3><p>La page Statistiques fournit des indicateurs de terrain. Les résultats peuvent dépendre de la période choisie, des données téléchargées et de leur état de synchronisation. Ne les utilisez pas comme justificatif comptable sans validation par le responsable.</p>
+  <div class="callout"><strong>Réflexe :</strong> date + période + statut + référence de cycle. Notez ces informations avant d’ouvrir une demande de vérification.</div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 10 · Aide-mémoire</div><h2>Incidents fréquents</h2>
+  <table><thead><tr><th>Situation</th><th>Vérification / action sûre</th><th>À éviter</th></tr></thead><tbody>
+  <tr><td>Client introuvable</td><td>Vérifier orthographe/téléphone/carnet et la date de dernière synchronisation; signaler l’absence.</td><td>Créer immédiatement un doublon.</td></tr>
+  <tr><td>Portefeuille vide</td><td>Vérifier la connexion et l’agent sélectionné; relancer le chargement initial en ligne ou demander au support.</td><td>Effacer le stockage du navigateur.</td></tr>
+  <tr><td>Réseau coupé pendant la tournée</td><td>Consulter les données locales et conserver les saisies; synchroniser plus tard.</td><td>Répéter la saisie ou réinstaller l’application.</td></tr>
+  <tr><td>Synchronisation en cours / résultat incertain</td><td>Attendre, consulter les derniers envois et suivre le statut du lot.</td><td>Cliquer plusieurs fois ou envoyer à nouveau sans contrôler.</td></tr>
+  <tr><td>Lot en attente de validation</td><td>Informer le responsable si le délai est anormal; surveiller l’historique.</td><td>Supposer que le lot est déjà approuvé.</td></tr>
+  <tr><td>Montant ou client incorrect</td><td>Ne pas créer de doublon; noter l’identifiant/date/montant et demander la procédure de correction.</td><td>Modifier une opération confirmée sans trace.</td></tr>
+  <tr><td>PIN oublié / accès bloqué</td><td>Contacter l’administrateur habilité pour l’assistance ou la réinitialisation.</td><td>Partager son compte ou demander le PIN d’un collègue.</td></tr>
+  </tbody></table>
+  <h3>Sécurité et déconnexion</h3><p>Utilisez le menu latéral pour la sécurité/PIN et la déconnexion. Déconnectez-vous lorsque l’appareil ne reste pas sous votre contrôle. En cas de perte du téléphone, de session inconnue ou d’accès anormal, informez immédiatement l’administration afin que l’accès puisse être vérifié.</p>
+  <h3>Que transmettre au support ?</h3><ul><li>Votre matricule/nom d’agent, sans mot de passe ni PIN.</li><li>La date et l’heure approximative.</li><li>Le type d’appareil et le navigateur.</li><li>Le nom du client et la référence de l’opération, via le canal interne autorisé.</li><li>Le texte exact du message d’erreur.</li></ul>
+</section>
+
+<section class="page">
+  <div class="eyebrow">Module 11 · Formation</div><h2>Mise en situation et validation</h2>
+  <h3>Exercice pratique supervisé</h3>
+  <ol>
+    <li>Connectez-vous au compte de formation et confirmez l’identité affichée.</li>
+    <li>Recherchez le client fictif « Afi Exemple » par nom puis par numéro de carnet de démonstration.</li>
+    <li>Ouvrez son carnet d’exercice et identifiez le cycle en cours, la mise et la progression.</li>
+    <li>Simulez un pointage de deux jours sur un cycle de démonstration; calculez le total avant validation.</li>
+    <li>Retrouvez la collecte dans la liste et vérifiez son état « à envoyer ».</li>
+    <li>Sur un réseau de test, examinez les compteurs Sync et transmettez le lot uniquement si le formateur le demande.</li>
+  </ol>
+  <div class="callout caution"><strong>Important :</strong> réaliser cet exercice uniquement sur un compte et des données de formation. Ne créez pas de fausses opérations sur un client réel.</div>
+  <h3>Auto-évaluation</h3>
+  <ol><li>Pourquoi faut-il contrôler à la fois le nom du client et le numéro du carnet ?</li><li>Que signifie un lot « en attente de validation » ?</li><li>Que faire si la collecte est enregistrée mais que le réseau est indisponible ?</li><li>Quel calcul vérifier avant un pointage de plusieurs jours ?</li><li>Pourquoi ne faut-il pas effacer les données du navigateur avant synchronisation ?</li></ol>
+  <p class="answer"><strong>Réponses attendues :</strong> prévenir une erreur d’identité; le lot a été envoyé et attend le contrôle admin; conserver les données puis synchroniser en ligne; mise journalière × nombre de jours; les opérations non envoyées peuvent être stockées localement et perdre leur seule copie.</p>
+  <h3>Engagement de l’agent</h3>
+  <p>Je vérifie le client et le carnet avant d’agir, je confirme les montants avec le client, je protège les données sur mon appareil et je transmets mes opérations dès qu’une connexion fiable est disponible.</p>
+  <p>Nom : __________________________________ &nbsp;&nbsp; Date : ________________</p>
+  <p>Formateur : ______________________________ &nbsp;&nbsp; Validation : __________</p>
+  <div class="footer-note">Nana Eco · Guide Agent de terrain · Édition 1.1 · Les écrans illustrés sont des reconstructions pédagogiques à partir de la version de référence, et non des captures d’une session connectée; les consignes internes en vigueur prévalent.</div>
+</section>
+</body>
+</html>

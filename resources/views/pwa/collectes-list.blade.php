@@ -149,8 +149,22 @@
         window.setFiltre = setFiltre;
 
         // Fonctions liées à SweetAlert
-        window.confirmerSuppression = confirmerSuppression;
-        window.ouvrirModifCollecte = ouvrirModifCollecte;
+        window.confirmerSuppression = async id => {
+            try {
+                await confirmerSuppression(id);
+            } catch (error) {
+                console.error('Erreur lors de l’annulation de la collecte:', error);
+                await Swal.fire('Erreur', 'La collecte n’a pas pu être annulée. Aucune modification locale n’a été conservée.', 'error');
+            }
+        };
+        window.ouvrirModifCollecte = async id => {
+            try {
+                await ouvrirModifCollecte(id);
+            } catch (error) {
+                console.error('Erreur lors de la modification de la collecte:', error);
+                await Swal.fire('Erreur', 'La collecte n’a pas pu être modifiée. Aucune modification locale n’a été conservée.', 'error');
+            }
+        };
 
         // --- 3. GESTION DES FILTRES ---
         async function setFiltre(nouveauFiltre) {
@@ -323,32 +337,90 @@
             if (result.isConfirmed && result.value) {
                 const activeDB = getAgentDB();
                 const col = await activeDB.collectes.get(id);
+                if (!col) throw new Error('Collecte introuvable.');
                 const cycle = await cyclePourCollecte(activeDB, col);
                 if (!cycle) throw new Error('Cycle associé introuvable.');
-                const remaining = (await collectesDuCycle(activeDB, col))
-                    .filter(item => item.id !== id && !item.cancelled_at);
-                const statut = remaining.reduce((sum, item) => sum + Number(item.pointage || 0), 0) >= 31
-                    ? 'termine'
-                    : 'en_cours';
+                let raisonRefusAnnulation = null;
                 await activeDB.transaction('rw', activeDB.collectes, activeDB.cycles, activeDB.activity_events, async () => {
+                    const collecteActuelle = await activeDB.collectes.get(id);
+                    const cycleActuel = await activeDB.cycles.get(cycle.id);
+                    if (!collecteActuelle || collecteActuelle.cancelled_at ||
+                        Number(collecteActuelle.synced) !== 0 || !cycleActuel) {
+                        raisonRefusAnnulation = 'stale';
+                        return;
+                    }
+
+                    const collectesRestantes = (await collectesDuCycle(activeDB, collecteActuelle))
+                        .filter(item => item.id !== id && !item.cancelled_at);
+                    const pointagesRestants = collectesRestantes.map(item => Number(item.pointage));
+                    const joursRestants = pointagesRestants.reduce((sum, value) => sum + value, 0);
+                    if (pointagesRestants.some(value => !Number.isSafeInteger(value) || value <= 0) ||
+                        !Number.isSafeInteger(joursRestants)) {
+                        raisonRefusAnnulation = 'invalid_data';
+                        return;
+                    }
+
+                    const cyclesCarnet = await activeDB.cycles
+                        .where('carnet_id').equals(Number(cycleActuel.carnet_id))
+                        .toArray();
+                    const autreCycleActif = cyclesCarnet.some(item =>
+                        item.id !== cycleActuel.id && item.statut === 'en_cours'
+                    );
+                    let statut = cycleActuel.statut;
+                    if (cycleActuel.statut === 'en_cours') {
+                        statut = autreCycleActif || joursRestants >= 31 ? 'termine' : 'en_cours';
+                    } else if (cycleActuel.statut === 'termine' &&
+                        Number(cycleActuel.synced) === 0 && !autreCycleActif && joursRestants < 31) {
+                        statut = 'en_cours';
+                    }
+                    const fermeture = cycleActuel.statut === 'en_cours' && statut === 'termine'
+                        ? new Date().toISOString()
+                        : null;
+                    const reouverture = cycleActuel.statut === 'termine' && statut === 'en_cours';
                     await activeDB.collectes.update(id, {
                         cancelled_at: new Date().toISOString(),
                         cancellation_reason: result.value,
                         synced: 0
                     });
-                    await activeDB.cycles.update(cycle.id, { statut, synced: 0 });
+                    await activeDB.cycles.update(cycle.id, {
+                        statut,
+                        ...(fermeture ? { date_cloture_reelle: fermeture } : {}),
+                        ...(reouverture ? { date_cloture_reelle: null, completed_at: null } : {}),
+                        synced: 0
+                    });
                     await appendActivityEvent(activeDB, {
                         event: 'agent_collecte_cancelled',
                         entity_type: 'collecte',
-                        entity_uid: col.collecte_uid,
+                        entity_uid: collecteActuelle.collecte_uid,
                         payload: {
-                            cycle_uid: col.cycle_uid,
-                            client_id: col.client_id,
-                            before: { montant: col.montant, pointage: col.pointage },
-                            reason: result.value
+                            cycle_uid: collecteActuelle.cycle_uid,
+                            client_id: collecteActuelle.client_id,
+                            before: { montant: collecteActuelle.montant, pointage: collecteActuelle.pointage },
+                            reason: result.value,
+                            cycle_status_before: cycleActuel.statut,
+                            cycle_status_after: statut
                         }
                     });
+                    if (fermeture) {
+                        await appendActivityEvent(activeDB, {
+                            event: 'agent_cycle_closed',
+                            entity_type: 'cycle',
+                            entity_uid: String(cycleActuel.cycle_uid ?? cycleActuel.id),
+                            payload: {
+                                reason: autreCycleActif ? 'cycle_superseded' : 'collection_target_reached',
+                                closed_at: fermeture
+                            }
+                        });
+                    }
                 });
+                if (raisonRefusAnnulation) {
+                    const message = raisonRefusAnnulation === 'invalid_data'
+                        ? 'Les journées enregistrées sont incohérentes. Aucune modification n’a été appliquée.'
+                        : 'Cette collecte a déjà été annulée ou synchronisée. Actualisez la page.';
+                    await Swal.fire('Collecte indisponible', message, raisonRefusAnnulation === 'invalid_data' ? 'error' : 'info');
+                    await chargerDonneesClient();
+                    return;
+                }
                 Swal.fire({
                     title: 'Collecte annulée',
                     icon: 'success',
@@ -363,16 +435,33 @@
         async function ouvrirModifCollecte(id) {
             const activeDB = getAgentDB();
             const col = await activeDB.collectes.get(id);
+            if (!col) throw new Error('Collecte introuvable.');
+            if (Number(col.synced) !== 0 || col.cancelled_at) {
+                await Swal.fire('Modification impossible', 'Cette collecte est déjà synchronisée ou annulée.', 'info');
+                return;
+            }
             const cycle = await cyclePourCollecte(activeDB, col);
             if (!cycle) throw new Error('Cycle associé introuvable.');
 
             const toutesLesColsDuCycle = await collectesDuCycle(activeDB, col);
-            const joursDejaPointes = toutesLesColsDuCycle
+            const joursDesAutresCollectes = toutesLesColsDuCycle
                 .filter(c => c.id !== id && !c.cancelled_at)
-                .reduce((sum, c) => sum + (parseInt(c.pointage) || 0), 0);
+                .map(c => Number(c.pointage));
+            if (joursDesAutresCollectes.some(value => !Number.isSafeInteger(value) || value <= 0)) {
+                await Swal.fire('Données incohérentes', 'Les journées déjà pointées doivent être vérifiées avant cette correction.', 'error');
+                return;
+            }
+            const joursDejaPointes = joursDesAutresCollectes.reduce((sum, value) => sum + value, 0);
 
             const maxAutorise = 31 - joursDejaPointes;
-            let ptsTemp = col.pointage;
+            const ptsTemp = Number(col.pointage);
+            const miseJournaliere = Number(cycle.montant_journalier);
+            if (!Number.isSafeInteger(ptsTemp) || ptsTemp < 1 || maxAutorise < 1 ||
+                !Number.isSafeInteger(miseJournaliere) || miseJournaliere <= 0 ||
+                !Number.isSafeInteger(ptsTemp * miseJournaliere)) {
+                await Swal.fire('Modification impossible', 'Les valeurs de cette collecte ne permettent pas une correction sûre.', 'warning');
+                return;
+            }
 
             const {
                 value: formValues
@@ -382,11 +471,11 @@
                 <div class="p-3 bg-light rounded-4 border mb-3">
                     <small class="text-muted fw-bold d-block mb-2">NOMBRE DE JOURS (Max: ${maxAutorise})</small>
                     <div class="d-flex justify-content-center align-items-center mb-3">
-                        <button class="btn btn-white shadow-sm border" onclick="document.getElementById('swal-nb').innerText = Math.max(1, parseInt(document.getElementById('swal-nb').innerText) - 1); updateSwalTotal(${cycle.montant_journalier})" style="width:45px;height:45px;border-radius:12px;">-</button>
-                        <h2 class="mx-4 mb-0 fw-bold" id="swal-nb">${ptsTemp}</h2>
-                        <button class="btn btn-white shadow-sm border" onclick="let n = parseInt(document.getElementById('swal-nb').innerText); if(n < ${maxAutorise}) { document.getElementById('swal-nb').innerText = n + 1; updateSwalTotal(${cycle.montant_journalier}); } else { window.navigator.vibrate(50); }" style="width:45px;height:45px;border-radius:12px;">+</button>
+                        <button type="button" class="btn btn-white shadow-sm border" aria-label="Retirer une journée" onclick="document.getElementById('swal-nb').innerText = Math.max(1, parseInt(document.getElementById('swal-nb').innerText) - 1); updateSwalTotal(${miseJournaliere})" style="width:45px;height:45px;border-radius:12px;">−</button>
+                        <h2 class="mx-4 mb-0 fw-bold" id="swal-nb" aria-live="polite">${ptsTemp}</h2>
+                        <button type="button" class="btn btn-white shadow-sm border" aria-label="Ajouter une journée" onclick="let n = parseInt(document.getElementById('swal-nb').innerText); if(n < ${maxAutorise}) { document.getElementById('swal-nb').innerText = n + 1; updateSwalTotal(${miseJournaliere}); }" style="width:45px;height:45px;border-radius:12px;">+</button>
                     </div>
-                    <h3 class="text-primary fw-bold"><span id="swal-total">${(ptsTemp * cycle.montant_journalier).toLocaleString()}</span> FCFA</h3>
+                    <h3 class="text-primary fw-bold"><span id="swal-total">${new Intl.NumberFormat('fr-FR').format(ptsTemp * miseJournaliere)}</span> FCFA</h3>
                 </div>
                 <label class="form-label small fw-bold text-muted" for="swal-reason">Motif de la correction</label>
                 <textarea id="swal-reason" class="form-control" maxlength="500" placeholder="Expliquez brièvement la correction"></textarea>
@@ -394,15 +483,24 @@
                 showCancelButton: true,
                 confirmButtonText: 'Enregistrer',
                 cancelButtonText: 'Annuler',
-                confirmButtonColor: '#3085d6',
+                confirmButtonColor: '#134e5e',
                 preConfirm: () => {
                     const reason = document.getElementById('swal-reason').value.trim();
+                    const pointage = Number(document.getElementById('swal-nb').innerText);
+                    if (!Number.isSafeInteger(pointage) || pointage < 1 || pointage > maxAutorise) {
+                        Swal.showValidationMessage('Le nombre de journées dépasse le plafond autorisé.');
+                        return false;
+                    }
+                    if (!Number.isSafeInteger(pointage * miseJournaliere)) {
+                        Swal.showValidationMessage('Le montant calculé dépasse la limite autorisée.');
+                        return false;
+                    }
                     if (!reason) {
                         Swal.showValidationMessage('Le motif de correction est obligatoire.');
                         return false;
                     }
                     return {
-                        pointage: parseInt(document.getElementById('swal-nb').innerText),
+                        pointage,
                         reason
                     };
                 }
@@ -415,48 +513,125 @@
 
         // Fonction globale pour mettre à jour le montant dans l'alerte
         window.updateSwalTotal = (mise) => {
-            const nb = parseInt(document.getElementById('swal-nb').innerText);
-            document.getElementById('swal-total').innerText = (nb * mise).toLocaleString();
+            const nb = Number(document.getElementById('swal-nb')?.innerText);
+            const total = document.getElementById('swal-total');
+            const montant = nb * Number(mise);
+            if (total && Number.isSafeInteger(nb) && Number.isSafeInteger(Number(mise)) &&
+                Number.isSafeInteger(montant)) {
+                total.textContent = new Intl.NumberFormat('fr-FR').format(montant);
+            }
         };
 
         async function enregistrerModif(id, pts, cycle, reason) {
             const activeDB = getAgentDB();
+            const pointage = Number(pts);
+            if (!Number.isSafeInteger(pointage) || pointage < 1 || pointage > 31 ||
+                typeof reason !== 'string' || !reason.trim()) {
+                await Swal.fire('Modification invalide', 'Vérifiez le nombre de journées et le motif de correction.', 'warning');
+                return;
+            }
 
-            const toutesCols = await collectesDuCycle(activeDB, {
-                cycle_uid: cycle.cycle_uid,
-                cycle_id: cycle.id
-            });
-            const col = toutesCols.find(item => item.id === id);
-            if (!col) throw new Error('Collecte introuvable.');
-            const cumulJours = toutesCols.filter(c => c.id !== id && !c.cancelled_at)
-                .reduce((s, c) => s + Number(c.pointage || 0), 0) + pts;
-            const nouveauStatut = (cumulJours >= 31) ? 'termine' : 'en_cours';
-
+            let modificationRefusee = false;
+            let cycleResteCloture = false;
+            let cycleReouvert = false;
             await activeDB.transaction('rw', activeDB.collectes, activeDB.cycles, activeDB.activity_events, async () => {
+                const collecteActuelle = await activeDB.collectes.get(id);
+                const cycleActuel = await activeDB.cycles.get(Number(cycle.id));
+                if (!collecteActuelle || collecteActuelle.cancelled_at ||
+                    Number(collecteActuelle.synced) !== 0 || !cycleActuel) {
+                    modificationRefusee = true;
+                    return;
+                }
+
+                const toutesCols = await collectesDuCycle(activeDB, collecteActuelle);
+                const pointagesAutresCollectes = toutesCols
+                    .filter(item => item.id !== id && !item.cancelled_at)
+                    .map(item => Number(item.pointage));
+                const joursAutresCollectes = pointagesAutresCollectes
+                    .reduce((sum, value) => sum + value, 0);
+                if (pointagesAutresCollectes.some(value => !Number.isSafeInteger(value) || value <= 0) ||
+                    !Number.isSafeInteger(joursAutresCollectes) || joursAutresCollectes + pointage > 31) {
+                    modificationRefusee = true;
+                    return;
+                }
+
+                const mise = Number(cycleActuel.montant_journalier);
+                const montant = pointage * mise;
+                if (!Number.isSafeInteger(mise) || mise <= 0 || !Number.isSafeInteger(montant)) {
+                    modificationRefusee = true;
+                    return;
+                }
+
+                const joursCycle = joursAutresCollectes + pointage;
+                const cyclesCarnet = await activeDB.cycles
+                    .where('carnet_id').equals(Number(cycleActuel.carnet_id))
+                    .toArray();
+                const autreCycleActif = cyclesCarnet.some(item =>
+                    item.id !== cycleActuel.id && item.statut === 'en_cours'
+                );
+                let nouveauStatut = cycleActuel.statut;
+                if (cycleActuel.statut === 'en_cours') {
+                    nouveauStatut = autreCycleActif || joursCycle >= 31 ? 'termine' : 'en_cours';
+                } else if (cycleActuel.statut === 'termine' &&
+                    Number(cycleActuel.synced) === 0 && !autreCycleActif && joursCycle < 31) {
+                    nouveauStatut = 'en_cours';
+                }
+                cycleResteCloture = nouveauStatut !== 'en_cours';
+                cycleReouvert = cycleActuel.statut === 'termine' && nouveauStatut === 'en_cours';
+                const fermeture = cycleActuel.statut === 'en_cours' && nouveauStatut === 'termine'
+                    ? new Date().toISOString()
+                    : null;
+
                 await activeDB.collectes.update(id, {
-                    pointage: pts,
-                    montant: pts * cycle.montant_journalier,
+                    pointage,
+                    montant,
                     synced: 0
                 });
-                await activeDB.cycles.update(cycle.id, {
+                await activeDB.cycles.update(cycleActuel.id, {
                     statut: nouveauStatut,
+                    ...(fermeture ? { date_cloture_reelle: fermeture } : {}),
+                    ...(cycleReouvert ? { date_cloture_reelle: null, completed_at: null } : {}),
                     synced: 0
                 });
                 await appendActivityEvent(activeDB, {
                     event: 'agent_collecte_updated',
                     entity_type: 'collecte',
-                    entity_uid: col.collecte_uid,
+                    entity_uid: collecteActuelle.collecte_uid,
                     payload: {
-                        before: { montant: col.montant, pointage: col.pointage },
-                        after: { montant: pts * cycle.montant_journalier, pointage: pts },
-                        reason
+                        before: { montant: collecteActuelle.montant, pointage: collecteActuelle.pointage },
+                        after: { montant, pointage },
+                        reason,
+                        cycle_status_before: cycleActuel.statut,
+                        cycle_status_after: nouveauStatut
                     }
                 });
+                if (fermeture) {
+                    await appendActivityEvent(activeDB, {
+                        event: 'agent_cycle_closed',
+                        entity_type: 'cycle',
+                        entity_uid: String(cycleActuel.cycle_uid ?? cycleActuel.id),
+                        payload: {
+                            reason: autreCycleActif ? 'cycle_superseded' : 'collection_target_reached',
+                            closed_at: fermeture
+                        }
+                    });
+                }
             });
+
+            if (modificationRefusee) {
+                await Swal.fire('Modification refusée', 'Les données ont changé ou le plafond de 31 journées serait dépassé. Actualisez puis réessayez.', 'warning');
+                await chargerDonneesClient();
+                return;
+            }
 
             Swal.fire({
                 icon: 'success',
-                title: 'Mis à jour',
+                title: 'Pointage mis à jour',
+                text: cycleReouvert
+                    ? 'Le total est inférieur à 31 journées : le cycle est de nouveau actif.'
+                    : cycleResteCloture
+                    ? 'Le cycle reste clôturé après cette correction.'
+                    : undefined,
                 timer: 1000,
                 showConfirmButton: false
             });

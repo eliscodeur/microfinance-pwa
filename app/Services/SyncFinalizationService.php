@@ -195,7 +195,7 @@ class SyncFinalizationService
 
     /**
      * Génère une commission si le cycle vient de se terminer.
-     * Logique métier isolée et facilement modifiable.
+
      */
     private function handleCommission(Cycle $cycle): void
     {
