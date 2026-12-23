@@ -1,315 +1,605 @@
 @extends('pwa.layouts.app')
 
 @section('header')
-<style>
-    body { background-color: #f8f9fa; }
-    
-    .client-card {
-        transition: transform 0.1s, background-color 0.1s;
-        cursor: pointer;
-    }
+    <style>
+        body {
+            background: var(--nana-bg, #f4f7f6);
+        }
 
-    .client-card:active {
-        background-color: #f0f7ff !important;
-        transform: scale(0.97);
-    }
+        .clients-header__main,
+        .clients-header__search {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            gap: .75rem;
+        }
 
-    .avatar-circle {
-        width: 48px;
-        height: 48px;
-        min-width: 48px;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: bold;
-        font-size: 1.2rem;
-        color: white;
-    }
+        #header-normal-state[hidden],
+        #header-search-state[hidden] {
+            display: none !important;
+        }
 
-    .bg-primary-soft {
-        background-color: #e7f0ff;
-    }
+        .clients-header__button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            flex: 0 0 auto;
+            padding: 0;
+            color: var(--nana-blue, #134e5e);
+            border: 0;
+            border-radius: 12px;
+        }
 
-    .border-4 { border-left-width: 4px !important; }
+        .clients-header__button:hover {
+            color: var(--nana-blue, #134e5e);
+            background: rgba(19, 78, 94, .08);
+        }
 
-    /* Style épuré sans bordure pour coller exactement à la capture d'écran */
-    .search-input-clean {
-        font-size: 1.15rem;
-        font-weight: 500;
-        color: #333;
-    }
-    .search-input-clean::placeholder {
-        color: #757575;
-        font-weight: 500;
-    }
-    
-    /* ANNULATION STRICTE DE LA BORDURE BLEUE AU FOCUS */
-    .search-input-clean:focus {
-        outline: none !important;
-        box-shadow: none !important;
-        border-color: transparent !important;
-        background-color: transparent !important;
-    }
+        .clients-header__button:focus-visible,
+        .clients-search__input:focus-visible,
+        .client-card:focus-visible,
+        .clients-empty__action:focus-visible,
+        .clients-error__retry:focus-visible {
+            outline: 3px solid var(--nana-green, #78b13f);
+            outline-offset: 3px;
+            box-shadow: none;
+        }
 
-    .search-full-width {
-        width: 100%;
-    }
-    /* --- STYLE DE L'ÉTAT VIDE (EMPTY STATE) MOBILE --- */
-    .pwa-empty-state {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        animation: fadeInEmpty 0.3s ease-out;
-    }
+        .clients-header__title {
+            min-width: 0;
+            flex: 1;
+            margin: 0;
+            color: var(--nana-blue, #134e5e);
+            font-size: 1.08rem;
+            font-weight: 750;
+        }
 
-    /* Bulle texturée soft pour l'icône */
-    .empty-state-icon-box {
-        width: 64px;
-        height: 64px;
-        background-color: #f8f9fa; /* Fond gris ultra doux, neutre pour la recherche */
-        color: #a0aec0; /* Couleur d'icône discrète */
-        border-radius: 50%;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px dashed #e2e8f0; /* Effet de contour technique/épuré */
-    }
+        .clients-header__count {
+            margin-left: .35rem;
+            color: var(--nana-blue, #134e5e);
+            background: #eef3f6;
+            border: 1px solid #dfe8eb;
+            font-size: .78rem;
+            vertical-align: middle;
+        }
 
-    /* Alignement parfait du glyphe Bootstrap */
-    .empty-state-icon-box i {
-        font-size: 1.8rem;
-        line-height: 1 !important;
-        display: inline-block !important;
-    }
+        .clients-search__input {
+            min-width: 0;
+            height: 44px;
+            border: 1px solid #dce5e6;
+            border-radius: 12px;
+            background: #f8faf9;
+            font-size: 1rem;
+        }
 
-    .empty-state-icon-box i::before {
-        display: inline-block !important;
-        line-height: 1 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
+        .clients-search__input:focus {
+            border-color: var(--nana-blue, #134e5e);
+            box-shadow: 0 0 0 .2rem rgba(19, 78, 94, .12);
+        }
 
-    /* Style élégant pour le filtre tapé par l'agent */
-    .badge-filter {
-        background-color: rgba(19, 78, 94, 0.08); /* Rappel subtil du bleu Nana */
-        color: var(--nana-blue, #134E5E);
-        padding: 2px 6px;
-        border-radius: 6px;
-        font-weight: 600;
-        font-style: normal;
-    }
+        .clients-page {
+            max-width: 820px;
+            padding-bottom: max(5rem, env(safe-area-inset-bottom));
+        }
 
-    /* Micro-apparition fluide pour le confort visuel */
-    @keyframes fadeInEmpty {
-        from { opacity: 0; transform: translateY(8px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-</style>
+        .clients-page__intro {
+            color: #64736f;
+            font-size: .88rem;
+        }
 
-<div class="d-flex align-items-center w-100 position-relative">
-    
-    <div class="d-flex align-items-center w-100" id="header-normal-state">
-        <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
-            <i class="bi bi-list fs-3 me-3"></i>
-        </button>
-        <h5 class="fw-bold mb-0 text-primary flex-grow-1">
-            <!-- <i class="bi bi-people-fill me-2"></i> -->
-            Mes Clients 
-            <span class="badge bg-light text-primary border" id="clientCount">0</span>
-        </h5> 
-        <button onclick="openSearch()" class="btn btn-link text-dark p-0 border-0" id="loupe-btn">
-            <i class="bi bi-search fs-4"></i>
-        </button>
-    </div>
+        .client-list {
+            display: grid;
+            gap: .7rem;
+        }
 
-    <div class="d-flex align-items-center search-full-width" id="header-search-state" style="display: none !important;">
-        <button onclick="closeAndResetSearch()" class="btn btn-link text-dark p-0 me-3 border-0">
-            <i class="bi bi-arrow-left fs-3"></i>
-        </button>
-        
-        <div class="flex-grow-1">
-            <input type="text" id="searchInput" class="form-control border-0 bg-transparent p-0 search-input-clean" placeholder="Chercher par nom, téléphone ou carnet...">
+        .client-card {
+            display: flex;
+            align-items: center;
+            gap: .85rem;
+            min-width: 0;
+            padding: .9rem;
+            color: inherit;
+            text-decoration: none;
+            background: #fff;
+            border: 1px solid #e4ebe8;
+            border-left: 4px solid transparent;
+            border-radius: 16px;
+            box-shadow: 0 3px 12px rgba(27, 55, 47, .045);
+            transition: background-color .15s ease, box-shadow .15s ease, transform .15s ease;
+        }
+
+        .client-card:hover {
+            color: inherit;
+            background: #fbfdfc;
+            box-shadow: 0 6px 16px rgba(27, 55, 47, .09);
+        }
+
+        .client-card:active {
+            transform: scale(.99);
+        }
+
+        .client-card--active {
+            border-left-color: var(--nana-green, #78b13f);
+        }
+
+        .client-card--sync {
+            border-left-color: #d29a21;
+        }
+
+        .client-avatar {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            flex: 0 0 48px;
+            color: var(--nana-blue, #134e5e);
+            background: #eaf1f2;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 750;
+        }
+
+        .client-card--active .client-avatar {
+            color: #4f7b2c;
+            background: rgba(120, 177, 63, .16);
+        }
+
+        .client-card--sync .client-avatar {
+            color: #805400;
+            background: #fff3d6;
+        }
+
+        .client-card__content {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .client-card__title-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: .65rem;
+        }
+
+        .client-card__name {
+            display: -webkit-box;
+            min-width: 0;
+            margin: 0;
+            overflow: hidden;
+            color: #24332f;
+            font-size: .98rem;
+            font-weight: 700;
+            line-height: 1.35;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+
+        .client-card__carnet-count {
+            flex: 0 0 auto;
+            color: #53645f;
+            background: #f1f4f3;
+            border: 1px solid #e3e9e7;
+            border-radius: 999px;
+            font-size: .73rem;
+            font-weight: 600;
+            padding: .3rem .55rem;
+        }
+
+        .client-card__meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .45rem .8rem;
+            margin-top: .5rem;
+        }
+
+        .client-card__phone {
+            display: inline-flex;
+            align-items: center;
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+            color: #64736f;
+            font-size: .84rem;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .client-status {
+            display: inline-flex;
+            align-items: center;
+            gap: .3rem;
+            border-radius: 999px;
+            font-size: .77rem;
+            font-weight: 650;
+            padding: .28rem .55rem;
+        }
+
+        .client-status--active {
+            color: #35631f;
+            background: #edf5e7;
+        }
+
+        .client-status--sync {
+            color: #805400;
+            background: #fff3d6;
+        }
+
+        .client-status--idle {
+            color: #586760;
+            background: #f1f4f3;
+        }
+
+        .client-card__chevron {
+            flex: 0 0 auto;
+            color: #84928d;
+            font-size: .95rem;
+        }
+
+        .clients-empty,
+        .clients-loading {
+            padding: 2.5rem 1rem;
+            text-align: center;
+        }
+
+        .clients-empty__icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 60px;
+            height: 60px;
+            margin-bottom: .85rem;
+            color: var(--nana-blue, #134e5e);
+            background: #eaf1f2;
+            border-radius: 50%;
+            font-size: 1.5rem;
+        }
+
+        .clients-empty__action {
+            min-height: 42px;
+            margin-top: .85rem;
+            color: var(--nana-blue, #134e5e);
+            border-color: var(--nana-blue, #134e5e);
+            border-radius: 11px;
+            font-weight: 650;
+        }
+
+        .clients-error {
+            border-radius: 14px;
+        }
+
+        .clients-error__retry {
+            min-height: 42px;
+            border-radius: 10px;
+            font-weight: 650;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .client-card {
+                transition: none;
+            }
+        }
+    </style>
+
+    <div class="px-1">
+        <div class="clients-header__main" id="header-normal-state">
+            <button type="button" onclick="toggleSidebar()" class="btn btn-light clients-header__button"
+                aria-label="Ouvrir le menu">
+                <i class="bi bi-list fs-4" aria-hidden="true"></i>
+            </button>
+            <h1 class="clients-header__title">
+                Mes clients
+                <span class="badge rounded-pill clients-header__count" id="clientCount"
+                    aria-live="polite" aria-atomic="true">0</span>
+            </h1>
+            <button type="button" class="btn btn-light clients-header__button" id="searchOpenButton"
+                aria-label="Rechercher un client" aria-expanded="false" aria-controls="header-search-state">
+                <i class="bi bi-search fs-5" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <div class="clients-header__search" id="header-search-state" hidden>
+            <button type="button" class="btn btn-light clients-header__button" id="searchCloseButton"
+                aria-label="Fermer la recherche">
+                <i class="bi bi-arrow-left fs-5" aria-hidden="true"></i>
+            </button>
+            <div class="flex-grow-1">
+                <label for="searchInput" class="visually-hidden">
+                    Rechercher par nom, prénom, téléphone ou numéro de carnet
+                </label>
+                <input type="search" id="searchInput" class="form-control clients-search__input"
+                    placeholder="Nom, téléphone ou n° de carnet"
+                    autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
         </div>
     </div>
-
-</div>
 @endsection
 
 @section('content')
-<div class="container py-3" style="padding-bottom: 80px;">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <main class="container py-3 clients-page">
+        <p class="clients-page__intro mb-3">Bénéficiaires enregistrés sur cet appareil</p>
+
+        <div id="clientsContainer" aria-busy="true">
+            <div class="clients-loading" role="status" aria-live="polite">
+                <div class="spinner-border spinner-border-sm" style="color: var(--nana-blue, #134e5e);"
+                    aria-hidden="true"></div>
+                <p class="text-muted small mt-2 mb-0">Chargement des clients...</p>
+            </div>
         </div>
+    </main>
 
-    {{-- Zone des clients alimentée dynamiquement --}}
-    <div id="clientsContainer" class="row g-2">
-        <div class="text-center py-5">
-            <div class="spinner-border text-primary spinner-border-sm"></div>
-            <p class="text-muted small mt-2">Chargement de la base locale...</p>
-        </div>
-    </div>
-</div>
+    <script type="module">
+        import { db, getAgentDB } from '/js/db-manager.js';
 
-<script type="module">
-    import { db, getAgentDB } from '/js/db-manager.js'; 
-    window.db = db;
-
-    /**
-     * 1. Initialisation et vérification de la base IndexedDB
-     */
-    async function init() {
-        try {
-            const database = getAgentDB();
-            if (!database.isOpen()) {
-                await database.open();
-            }
-            await displayClients();
-        } catch (err) {
-            console.error("Impossible d'ouvrir la base de données:", err);
-        }
-    }
-
-    /**
-     * 2. Rendu applicatif et filtrage des bénéficiaires
-     */
-    async function displayClients(filter = "") {
         const container = document.getElementById('clientsContainer');
         const countBadge = document.getElementById('clientCount');
-        if (!container) return;
+        const searchInput = document.getElementById('searchInput');
+        const normalHeader = document.getElementById('header-normal-state');
+        const searchHeader = document.getElementById('header-search-state');
+        const searchOpenButton = document.getElementById('searchOpenButton');
+        let clients = [];
+        let carnetsByClient = new Map();
+        let cyclesByCarnet = new Map();
+        let searchTimeout;
 
-        try {
-            const [clients, allCarnets, cycles] = await Promise.all([
-                db.clients.orderBy('nom').toArray(),
-                db.carnets.toArray(),
-                db.cycles.where('statut').equals('en_cours').toArray()
-            ]);
+        function keyOf(value) {
+            const numeric = Number(value);
+            return Number.isSafeInteger(numeric) ? String(numeric) : String(value ?? '');
+        }
 
-            const activeCycles = {};
-            cycles.forEach(c => activeCycles[c.carnet_id] = c);
+        function normalizeText(value) {
+            return String(value ?? '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
 
-            const carnetCounts = {};
-            allCarnets.forEach(car => {
-                carnetCounts[car.client_id] = (carnetCounts[car.client_id] || 0) + 1;
+        function digitsOnly(value) {
+            return String(value ?? '').replace(/\D/g, '');
+        }
+
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function clientStatus(client) {
+            const clientCarnets = carnetsByClient.get(keyOf(client.id)) ?? [];
+            let activeCount = 0;
+            let syncCount = 0;
+
+            clientCarnets.forEach(carnet => {
+                const cycles = cyclesByCarnet.get(keyOf(carnet.id)) ?? [];
+                cycles.forEach(cycle => {
+                    if (cycle.statut === 'en_cours') activeCount += 1;
+                    if (['termine', 'annule'].includes(cycle.statut) && Number(cycle.synced) === 0) {
+                        syncCount += 1;
+                    }
+                });
             });
 
-            let filteredClients = clients;
-            if (filter) {
-                const lowFilter = filter.toLowerCase();
-                const terms = lowFilter.split(/\s+/);
+            return { activeCount, syncCount };
+        }
 
-                filteredClients = clients.filter(c => {
-                    const nomComplet = `${c.nom} ${c.prenom}`.toLowerCase();
-                    const prenomNom = `${c.prenom} ${c.nom}`.toLowerCase();
-                    const tel = (c.telephone || "").replace(/\s/g, "");
+        function matchesSearch(client, query) {
+            const terms = normalizeText(query).split(/\s+/).filter(Boolean);
+            if (terms.length === 0) return true;
 
-                    return terms.every(term => 
-                        nomComplet.includes(term) || 
-                        prenomNom.includes(term) || 
-                        tel.includes(term)
-                    );
-                });
-            }
+            const clientCarnets = carnetsByClient.get(keyOf(client.id)) ?? [];
+            const carnetNumbers = clientCarnets.map(carnet => carnet.numero ?? '');
+            const searchText = normalizeText([
+                client.nom,
+                client.prenom,
+                client.telephone,
+                ...carnetNumbers
+            ].join(' '));
+            const numericFields = [
+                digitsOnly(client.telephone),
+                ...carnetNumbers.map(digitsOnly)
+            ];
 
-            if (countBadge) {
-                countBadge.textContent = `${filteredClients.length}`;
-            }
+            return terms.every(term => {
+                if (searchText.includes(term)) return true;
+                const digits = digitsOnly(term);
+                return digits.length > 0 && numericFields.some(value => value.includes(digits));
+            });
+        }
+
+        function initialsFor(client) {
+            const nom = Array.from(String(client.nom ?? '').trim())[0] ?? '';
+            const prenom = Array.from(String(client.prenom ?? '').trim())[0] ?? '';
+            return `${nom}${prenom}`.toLocaleUpperCase('fr-FR') || '?';
+        }
+
+        function emptyState(title, message, icon, action = '') {
+            return `
+                <section class="clients-empty" aria-live="polite">
+                    <div class="clients-empty__icon" aria-hidden="true"><i class="bi ${icon}"></i></div>
+                    <h2 class="h6 fw-bold text-dark mb-1">${title}</h2>
+                    <p class="text-muted small mb-0">${message}</p>
+                    ${action}
+                </section>`;
+        }
+
+        function displayClients(query = '') {
+            const filteredClients = clients.filter(client => matchesSearch(client, query));
+            countBadge.textContent = String(filteredClients.length);
+            countBadge.setAttribute('aria-label',
+                `${filteredClients.length} client${filteredClients.length === 1 ? '' : 's'} affiché${filteredClients.length === 1 ? '' : 's'}`);
 
             if (filteredClients.length === 0) {
-                container.innerHTML = `
-                                        <div class="pwa-empty-state text-center py-5 px-4">
-                                            <div class="empty-state-icon-box mb-3">
-                                                <i class="bi bi-person-x"></i>
-                                            </div>
-                                            <h6 class="fw-bold text-dark mb-1">Aucun résultat</h6>
-                                            <p class="text-muted small mb-0">Aucun client ne correspond à la recherche <span class="badge-filter">"${filter}"</span></p>
-                                        </div>`;
+                if (clients.length === 0) {
+                    container.innerHTML = emptyState(
+                        'Aucun client enregistré',
+                        'Synchronisez les données pour charger les bénéficiaires sur cet appareil.',
+                        'bi-people',
+                        '<a class="btn btn-outline-primary clients-empty__action" href="/pwa/sync">Aller à la synchronisation</a>'
+                    );
+                } else {
+                    const safeQuery = escapeHtml(String(query).trim());
+                    container.innerHTML = emptyState(
+                        'Aucun résultat',
+                        `Aucun client ne correspond à « <strong>${safeQuery}</strong> ».`,
+                        'bi-search',
+                        '<button type="button" class="btn btn-outline-primary clients-empty__action" data-action="clear-search">Effacer la recherche</button>'
+                    );
+                    container.querySelector('[data-action="clear-search"]')?.addEventListener('click', () => {
+                        searchInput.value = '';
+                        displayClients('');
+                        searchInput.focus();
+                    });
+                }
+                container.setAttribute('aria-busy', 'false');
                 return;
             }
 
-            container.innerHTML = filteredClients.map(client => {
-                const clientHasActive = allCarnets.some(car => car.client_id === client.id && activeCycles[car.id]); 
-                const nbCarnets = carnetCounts[client.id] || 0;
-                const initiales = `${(client.nom || "?").charAt(0)}${(client.prenom || "?").charAt(0)}`.toUpperCase();
+            const cards = filteredClients.map(client => {
+                const clientCarnets = carnetsByClient.get(keyOf(client.id)) ?? [];
+                const { activeCount, syncCount } = clientStatus(client);
+                const hasActiveCycle = activeCount > 0;
+                const requiresSync = syncCount > 0;
+                const fullName = `${client.nom ?? ''} ${client.prenom ?? ''}`.trim() || 'Client sans nom';
+                const telephone = String(client.telephone ?? '').trim();
+                const carnetCount = clientCarnets.length;
+                const clientId = encodeURIComponent(String(client.id));
+                const cardClass = requiresSync
+                    ? 'client-card--sync'
+                    : hasActiveCycle
+                        ? 'client-card--active'
+                        : '';
+
+                let statusHtml = '';
+                if (requiresSync) {
+                    statusHtml += `
+                        <span class="client-status client-status--sync">
+                            <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                            ${syncCount} à synchroniser
+                        </span>`;
+                }
+                if (hasActiveCycle) {
+                    statusHtml += `
+                        <span class="client-status client-status--active">
+                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                            ${activeCount} cycle${activeCount > 1 ? 's' : ''} en cours
+                        </span>`;
+                }
+                if (!requiresSync && !hasActiveCycle) {
+                    statusHtml = `
+                        <span class="client-status client-status--idle">
+                            <i class="bi bi-dash-circle" aria-hidden="true"></i>
+                            Aucun cycle actif
+                        </span>`;
+                }
 
                 return `
-                <div class="col-12">
-                    <div class="card border-0 shadow-sm rounded-4 mb-2 p-2 client-card ${clientHasActive ? 'border-start border-primary border-4' : ''}" 
-                         onclick="window.openCarnet(${client.id})">
-                        <div class="d-flex align-items-center">
-                            <div class="avatar-circle ${clientHasActive ? 'bg-primary text-white' : 'bg-light text-muted'}">
-                                ${initiales}
-                            </div>
-                            <div class="flex-grow-1 ms-3">
-                                <div class="d-flex justify-content-between align-items-start">
-                                    <h6 class="mb-0 fw-bold text-dark">${client.nom} ${client.prenom}</h6>
-                                    <span class="badge ${nbCarnets > 1 ? 'bg-warning text-dark' : 'bg-light text-muted'} border small">
-                                        ${nbCarnets} carnet${nbCarnets > 1 ? 's' : ''}
-                                    </span>
-                                </div>
-                                <div class="mt-1">
-                                    <small class="text-muted me-3"><i class="bi bi-telephone me-1"></i>${client.telephone || '---'}</small>
-                                    ${clientHasActive 
-                                        ? `<small class="text-primary fw-bold"><i class="bi bi-check-circle-fill me-1"></i>En cours</small>` 
-                                        : `<small class="text-muted"><i class="bi bi-slash-circle me-1"></i>En attente</small>`
-                                    }
-                                </div>
-                            </div>
-                            <div class="text-muted ps-2">
-                                <i class="bi bi-chevron-right"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>`;
+                    <a class="client-card ${cardClass}" role="listitem"
+                        href="/pwa/carnet?client_id=${clientId}">
+                        <span class="client-avatar" aria-hidden="true">${escapeHtml(initialsFor(client))}</span>
+                        <span class="client-card__content">
+                            <span class="client-card__title-row">
+                                <span class="client-card__name">${escapeHtml(fullName)}</span>
+                                <span class="client-card__carnet-count">
+                                    ${carnetCount} carnet${carnetCount === 1 ? '' : 's'}
+                                </span>
+                            </span>
+                            <span class="client-card__meta">
+                                <span class="client-card__phone">
+                                    <i class="bi bi-telephone me-1" aria-hidden="true"></i>
+                                    ${escapeHtml(telephone || 'Téléphone non renseigné')}
+                                </span>
+                                ${statusHtml}
+                            </span>
+                        </span>
+                        <i class="bi bi-chevron-right client-card__chevron" aria-hidden="true"></i>
+                    </a>`;
             }).join('');
 
-        } catch (err) {
-            console.error("Erreur d'affichage des clients:", err);
-            container.innerHTML = `<div class="alert alert-danger mx-2">Erreur de chargement des données.</div>`;
+            container.innerHTML = `<div class="client-list" role="list">${cards}</div>`;
+            container.setAttribute('aria-busy', 'false');
         }
-    }
 
-    window.openCarnet = function(clientId) {
-        window.location.href = `/pwa/carnet?client_id=${clientId}`;
-    }
+        function afficherErreur() {
+            container.innerHTML = `
+                <div class="alert alert-danger clients-error" role="alert">
+                    <strong>Chargement impossible</strong>
+                    <p class="small mb-2 mt-1">Les données locales n’ont pas pu être lues. Vérifiez le stockage de cet appareil puis réessayez.</p>
+                    <button type="button" class="btn btn-outline-danger clients-error__retry" id="retryClients">
+                        Réessayer
+                    </button>
+                </div>`;
+            container.setAttribute('aria-busy', 'false');
+            container.querySelector('#retryClients')?.addEventListener('click', init);
+        }
 
-    // Gestion de l'écouteur unique de l'input
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput) {
-        let timeout;
-        searchInput.addEventListener('input', (e) => {
-            clearTimeout(timeout);
-            timeout = setTimeout(() => displayClients(e.target.value), 200);
+        async function init() {
+            container.setAttribute('aria-busy', 'true');
+            try {
+                const database = getAgentDB();
+                if (!database.isOpen()) await database.open();
+
+                const [clientRecords, allCarnets, cycles] = await Promise.all([
+                    db.clients.orderBy('nom').toArray(),
+                    db.carnets.toArray(),
+                    db.cycles.where('statut').anyOf(['en_cours', 'termine', 'annule']).toArray()
+                ]);
+
+                clients = clientRecords;
+                carnetsByClient = new Map();
+                cyclesByCarnet = new Map();
+
+                allCarnets.forEach(carnet => {
+                    const clientKey = keyOf(carnet.client_id);
+                    if (!carnetsByClient.has(clientKey)) carnetsByClient.set(clientKey, []);
+                    carnetsByClient.get(clientKey).push(carnet);
+                });
+                cycles.forEach(cycle => {
+                    const carnetKey = keyOf(cycle.carnet_id);
+                    if (!cyclesByCarnet.has(carnetKey)) cyclesByCarnet.set(carnetKey, []);
+                    cyclesByCarnet.get(carnetKey).push(cycle);
+                });
+
+                displayClients(searchInput.value);
+            } catch (error) {
+                console.error('Impossible de charger les clients locaux :', error);
+                afficherErreur();
+            }
+        }
+
+        searchInput.addEventListener('input', () => {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => displayClients(searchInput.value), 120);
         });
-    }
 
-    /**
-     * 3. Contrôle des transitions d'états du header
-     */
-    window.openSearch = function() {
-        document.getElementById('header-normal-state').classList.remove('d-flex');
-        document.getElementById('header-normal-state').style.setProperty('display', 'none', 'important');
-        
-        const searchState = document.getElementById('header-search-state');
-        searchState.style.setProperty('display', 'flex', 'important');
-        
-        setTimeout(() => {
-            document.getElementById('searchInput').focus();
-        }, 50);
-    }
+        searchOpenButton.addEventListener('click', () => {
+            normalHeader.hidden = true;
+            searchHeader.hidden = false;
+            searchOpenButton.setAttribute('aria-expanded', 'true');
+            searchInput.focus();
+        });
 
-    window.closeAndResetSearch = function() {
-        const searchInput = document.getElementById('searchInput');
-        
-        searchInput.value = '';
-        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
-        
-        document.getElementById('header-search-state').classList.remove('d-flex');
-        document.getElementById('header-search-state').style.setProperty('display', 'none', 'important');
-        
-        document.getElementById('header-normal-state').style.setProperty('display', 'flex', 'important');
-    }
+        function closeSearch() {
+            searchInput.value = '';
+            displayClients('');
+            searchHeader.hidden = true;
+            normalHeader.hidden = false;
+            searchOpenButton.setAttribute('aria-expanded', 'false');
+            searchOpenButton.focus();
+        }
 
-    init();
-</script>
+        document.getElementById('searchCloseButton').addEventListener('click', closeSearch);
+        searchInput.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeSearch();
+        });
+
+        init();
+    </script>
 @endsection
