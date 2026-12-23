@@ -751,11 +751,7 @@
                                         <i class="bi bi-journal-bookmark-fill me-1" aria-hidden="true"></i>
                                         Carnet n° ${escapeHtml(carnet?.numero ?? 'indisponible')}
                                     </div>
-                                    <span class="carnet-group__limit">
-                                        ${escapeHtml(carnet?.nom_categorie ?? '')}
-                                        ${carnet?.nom_categorie ? ' · ' : ''}
-                                        ${escapeHtml(limiteLabel)}
-                                    </span>
+
                                 </div>
                                 <div class="carnet-group__summary">
                                     ${collectesCarnet.length} collecte${collectesCarnet.length === 1 ? '' : 's'}<br>
