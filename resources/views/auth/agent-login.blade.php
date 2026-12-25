@@ -136,8 +136,7 @@
                             <div class="input-group">
                                 <span class="input-group-text border-end-0 text-primary"><i
                                         class="bi bi-hash"></i></span>
-                                <input type="text" id="username" name="username" class="form-control border-start-0"
-                                    placeholder="Ex: NEC-00001" inputmode="text" required autofocus>
+                                <input type="text" id="username" name="username" class="form-control border-start-0" inputmode="text" required autofocus>
                             </div>
                         </div>
 
@@ -147,7 +146,7 @@
                                 <span class="input-group-text border-end-0 text-primary"><i
                                         class="bi bi-lock"></i></span>
                                 <input type="password" id="password" name="password"
-                                    class="form-control border-start-0 border-end-0" placeholder="••••••••" required>
+                                    class="form-control border-start-0 border-end-0" required>
                                 <span class="input-group-text bg-white password-toggle" onclick="togglePassword()">
                                     <i id="toggle-icon" class="bi bi-eye text-muted"></i>
                                 </span>

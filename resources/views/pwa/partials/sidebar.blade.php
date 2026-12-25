@@ -1,14 +1,15 @@
-<div id="sidebar-overlay" onclick="toggleSidebar()" 
+<div id="sidebar-overlay" onclick="toggleSidebar()" aria-hidden="true"
      style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:2000;">
 </div>
 
 <div id="pwa-sidebar" 
-     style="position:fixed; top:0; left:-280px; width:280px; height:100%; background:#fff; z-index:2001; transition: 0.3s ease; box-shadow: 2px 0 10px rgba(0,0,0,0.2);">
+     role="navigation" aria-label="Menu principal de l'agent"
+     style="position:fixed; top:0; left:-280px; width:280px; height:100%; overflow-y:auto; background:#fff; z-index:2001; transition: 0.3s ease; box-shadow: 2px 0 10px rgba(0,0,0,0.2);">
     
     <div class="p-4" style="background: var(--nana-blue, #0d6efd); color: #fff;">
         <div class="d-flex align-items-center">
             <div class="agent-avatar-circle" style="margin-left:0; border-color:#fff;">
-                <img id="agent-photo" src="/images/default-avatar.png">
+                <img id="agent-photo" src="{{ asset('images/default-avatar.png') }}" alt="Photo de l'agent">
             </div>
             <div class="ms-3">
                 <div class="fw-bold">Menu Agent</div>
@@ -17,29 +18,29 @@
         </div>
     </div>
 
-    <div class="list-group list-group-flush mt-2" id="sidebar-menu-links">
-        <a href="/pwa/dashboard" class="list-group-item list-group-item-action border-0 py-3 px-4">
+    <nav class="list-group list-group-flush mt-2" id="sidebar-menu-links">
+        <a href="{{ route('pwa.index') }}" class="list-group-item list-group-item-action border-0 py-3 px-4">
             <i class="bi bi-house-door"></i> Accueil
         </a>
-        <a href="/pwa/cycles-liste" class="list-group-item list-group-item-action border-0 py-3 px-4">
+        <a href="{{ route('pwa.cycles-list') }}" class="list-group-item list-group-item-action border-0 py-3 px-4">
             <i class="bi bi-arrow-repeat"></i> Liste des Cycles
         </a>
-        <a href="/pwa/collectes-liste" class="list-group-item list-group-item-action border-0 py-3 px-4">
+        <a href="{{ route('pwa.collectes-list') }}" class="list-group-item list-group-item-action border-0 py-3 px-4">
             <i class="bi bi-cash-stack"></i> Liste des Collectes
         </a>
-        <a href="/pwa/stats" class="list-group-item list-group-item-action border-0 py-3 px-4">
-            <i class="bi bi-graph-up-arrow"></i> Permormances & stats
+        <a href="{{ route('pwa.stats') }}" class="list-group-item list-group-item-action border-0 py-3 px-4">
+            <i class="bi bi-graph-up-arrow"></i> Performances & stats
         </a>
 
         <hr class="mx-3 my-2">
 
-        <a href="/pwa/security-pin" class="list-group-item list-group-item-action border-0 py-3 px-4">
+        <a href="{{ route('pwa.pin') }}" class="list-group-item list-group-item-action border-0 py-3 px-4">
             <i class="bi bi-shield-lock"></i> Sécurité
         </a>
         <a href="javascript:void(0)" onclick="deconnexion()" class="list-group-item list-group-item-action border-0 py-3 px-4 text-danger">
             <i class="bi bi-box-arrow-right"></i> Déconnexion
         </a>
-    </div>
+    </nav>
 </div>
 
 <style>
@@ -119,8 +120,19 @@
         }
 
         const matricule = sessionStorage.getItem('current_agent_matricule');
+        if (!matricule) {
+            document.documentElement.style.display = 'none';
+            window.location.replace("{{ route('pwa.login', ['return' => request()->fullUrl()]) }}");
+            return;
+        }
+
         const auth = "auth_v1_" + matricule;
-        const authAgent = JSON.parse(localStorage.getItem(auth));
+        let authAgent = null;
+        try {
+            authAgent = JSON.parse(localStorage.getItem(auth) || 'null');
+        } catch (error) {
+            console.error('Les données d’accès local sont illisibles.', error);
+        }
         
         if (!authAgent) {
             document.documentElement.style.display = 'none';
@@ -141,9 +153,15 @@
         const defaultAvatar = baseUrl + '/images/default-avatar.png';
 
         if (elPhoto) {
-            if (authAgent.photo && authAgent.photo.trim() !== "") {
-                const photoPath = authAgent.photo.startsWith('/') ? authAgent.photo : '/' + authAgent.photo;
-                elPhoto.src = baseUrl + '/storage/' + photoPath;
+            const photo = authAgent.photo ? String(authAgent.photo).trim() : '';
+            if (photo !== '') {
+                if (/^https?:\/\//i.test(photo) || /^data:image\//i.test(photo)) {
+                    elPhoto.src = photo;
+                } else if (photo.startsWith('/storage/') || photo.startsWith('/images/')) {
+                    elPhoto.src = baseUrl + photo;
+                } else {
+                    elPhoto.src = baseUrl + '/storage/' + photo.replace(/^\/+/, '');
+                }
 
                 elPhoto.onerror = function() {
                     if (this.src !== defaultAvatar) {
@@ -169,39 +187,15 @@
         const menuLinks = document.querySelectorAll("#sidebar-menu-links a");
 
         menuLinks.forEach(link => {
-            const linkPath = link.getAttribute("href");
-            if (currentPath === linkPath) {
+            if (link.classList.contains('text-danger')) {
+                return;
+            }
+            const linkPath = link.pathname;
+            if (currentPath === linkPath || currentPath.startsWith(linkPath + '/')) {
                 link.classList.add("active");
             } else {
                 link.classList.remove("active");
             }
         });
     });
-
-    // --- 3. FONCTION DE DÉCONNEXION INTERCEPTÉE PAR SWEETALERT ---
-    function deconnexion() {
-        if (typeof toggleSidebar === 'function') {
-            toggleSidebar();
-        }
-
-        Swal.fire({
-            title: 'Déconnexion',
-            text: 'Voulez-vous vraiment vous déconnecter de votre espace terrain ?',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#dc3545', 
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Oui, me déconnecter',
-            cancelButtonText: 'Annuler',
-            reverseButtons: true 
-        }).then((result) => {
-            if (result.isConfirmed) {
-                sessionStorage.setItem('session_active', 'false');
-                sessionStorage.removeItem('current_agent_matricule');
-                sessionStorage.removeItem('pwa_auth_mode');
-                sessionStorage.clear();
-                window.location.replace("{{ route('pwa.login') }}");
-            }
-        });
-    }
 </script>
