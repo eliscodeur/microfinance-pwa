@@ -5,32 +5,35 @@
 
         <div id="header-default-mode" class="d-flex align-items-center justify-content-between w-100 px-2">
             <div class="d-flex align-items-center ">
-                <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
-                    <i class="bi bi-list fs-3 me-3"></i>
+                <button type="button" onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0"
+                        aria-label="Ouvrir le menu">
+                    <i class="bi bi-list fs-3" aria-hidden="true"></i>
                 </button>
-                <span class="fw-bold fs-5 text-primary">Listes des cycles</span>
+                <h1 class="fw-bold fs-5 mb-0" style="color:var(--nana-blue)">Cycles</h1>
             </div>
 
-            <button onclick="activerModeRecherche()" class="btn btn-link text-dark p-0 border-0">
-                <i class="bi bi-search fs-4"></i>
+            <button type="button" onclick="activerModeRecherche()" class="btn btn-link text-dark p-0 border-0"
+                    aria-label="Rechercher un client">
+                <i class="bi bi-search fs-4" aria-hidden="true"></i>
             </button>
         </div>
 
         <div id="header-search-mode" class="d-flex align-items-center w-100 d-none px-2">
-            <button onclick="desactiverModeRecherche()" class="btn btn-link text-dark p-0 me-3 border-0">
-                <i class="bi bi-arrow-left fs-3"></i>
+            <button type="button" onclick="desactiverModeRecherche()" class="btn btn-link text-dark p-0 me-3 border-0"
+                    aria-label="Fermer la recherche">
+                <i class="bi bi-arrow-left fs-3" aria-hidden="true"></i>
             </button>
 
             <div class="position-relative flex-grow-1">
                 <input class="form-control border-0 bg-light pe-5 custom-search-input" list="datalistClientsCycles"
-                    id="inputSearchClient" placeholder="Chercher client..."
+                    id="inputSearchClient" placeholder="Chercher un client..." aria-label="Rechercher un client"
                     style="border-radius: 8px; font-size: 1rem; height: 45px;"
                     oninput="gererAffichageCroix(); afficherCyclesRegroupes();">
 
-                <button id="btnViderRecherche" onclick="viderRecherche()"
+                <button type="button" id="btnViderRecherche" onclick="viderRecherche()" aria-label="Effacer la recherche"
                     class="btn position-absolute end-0 top-50 translate-middle-y border-0 text-muted d-none"
                     style="z-index: 10; padding-right: 12px;">
-                    <i class="bi bi-x-circle-fill"></i>
+                    <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
@@ -71,47 +74,75 @@
     </script>
 
     <style>
-        /* Suppression radicale du contour bleu Bootstrap au clic */
-        .custom-search-input:focus,
-        .custom-input-clean:focus {
-            background-color: #f1f3f4 !important;
-            border-color: transparent !important;
-            box-shadow: none !important;
-            outline: none !important;
+        .custom-search-input:focus {
+            background-color: #fff !important;
+            border-color: var(--nana-blue, #134e5e) !important;
+            box-shadow: 0 0 0 .2rem rgba(19, 78, 94, .12) !important;
         }
 
-        /* Style du texte indicatif */
         .custom-search-input::placeholder {
-            color: #757575 !important;
-            font-weight: 600 !important;
+            color: #64736f !important;
             opacity: 1;
+        }
+
+        .cycles-page {
+            max-width: 900px;
+            padding-bottom: max(6rem, env(safe-area-inset-bottom));
+        }
+
+        .cycle-card {
+            border: 1px solid #e5ecea;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .cycle-card__header {
+            color: var(--nana-blue, #134e5e);
+            background: #edf3f3;
+        }
+
+        .cycle-client__avatar {
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            color: #fff;
+            background: var(--nana-blue, #134e5e);
+            font-weight: 700;
+        }
+
+        .cycle-action {
+            width: 40px;
+            height: 40px;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+        }
+
+        .cycle-action:hover,
+        .cycle-action:focus-visible {
+            background: #f1f6f4;
+        }
+
+        .cycle-action:focus-visible,
+        .custom-search-input:focus-visible {
+            outline: 3px solid var(--nana-green, #78b13f);
+            outline-offset: 2px;
         }
     </style>
 @endsection
 
 @section('content')
-    <div class="container-fluid px-3 py-3" style="padding-bottom: 80px !important;">
+    <div class="container cycles-page px-3 py-3">
         <div id="cycles-master-container">
-            <div class="text-center py-5 text-muted">
-                <i class="bi bi-search" style="font-size: 2rem; opacity: 0.3;"></i>
-                <p class="mt-2 small">Sélectionnez un client pour voir ses cycles</p>
+            <div class="text-center py-5 text-muted" role="status">
+                <div class="spinner-border spinner-border-sm mb-2" style="color:var(--nana-blue)" aria-hidden="true"></div>
+                <p class="mt-2 small mb-0">Chargement de vos cycles...</p>
             </div>
         </div>
     </div>
 
-    <style>
-        .client-group {
-            border-left: 2px solid transparent;
-        }
-
-        .card {
-            transition: all 0.2s ease;
-        }
-    </style>
-
     <script type="module">
         import {
-            db,
             getAgentDB
         } from '/js/db-manager.js';
 
@@ -125,192 +156,353 @@
         window.ouvrirModif = ouvrirModif;
         window.supprimerCycle = supprimerCycle;
 
-        // --- 2. RENDU DYNAMIQUE ET FILTRAGE COMPLET ---
-        async function afficherCyclesRegroupes() {
-            const activeDB = getAgentDB();
-            if (!activeDB) return;
+        const pointageShellUrl = @json(route('pwa.shell'));
+        let renderRequestId = 0;
 
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function getClientName(client) {
+            return [client.nom, client.prenom].filter(Boolean).join(' ').trim() || 'Client';
+        }
+
+        function parseAmount(value) {
+            const amount = Number(value);
+            return Number.isFinite(amount) ? amount : 0;
+        }
+
+        function countPointages(collectes) {
+            return collectes.reduce((total, collecte) => {
+                const pointage = Number(collecte.pointage);
+                return total + (Number.isFinite(pointage) ? Math.max(0, pointage) : 0);
+            }, 0);
+        }
+
+        function getCollectesCycle(cycle, collectes) {
+            const references = new Set(
+                [cycle.cycle_uid, cycle.id]
+                    .filter(value => value !== null && value !== undefined)
+                    .map(String)
+            );
+            return collectes.filter(collecte =>
+                [collecte.cycle_uid, collecte.cycle_id]
+                    .some(reference => reference !== null && reference !== undefined
+                        && references.has(String(reference)))
+            );
+        }
+
+        function formatDate(value) {
+            const date = new Date(value);
+            return Number.isNaN(date.getTime()) ? 'Date inconnue' : date.toLocaleDateString('fr-FR');
+        }
+
+        function showListError(container, message) {
+            container.removeAttribute('aria-busy');
+            container.innerHTML = `
+                <div class="text-center bg-white border rounded-4 shadow-sm p-4 my-4">
+                    <i class="bi bi-exclamation-circle fs-2" style="color:var(--nana-blue)" aria-hidden="true"></i>
+                    <p class="fw-semibold mt-2 mb-1">${escapeHtml(message)}</p>
+                    <button type="button" class="btn btn-sm text-white mt-2" id="retry-cycles"
+                            style="background:var(--nana-blue)">Réessayer</button>
+                </div>
+            `;
+            container.querySelector('#retry-cycles')?.addEventListener('click', afficherCyclesRegroupes);
+        }
+
+        // --- 2. RENDU DYNAMIQUE ET FILTRAGE ---
+        async function afficherCyclesRegroupes() {
+            const requestId = ++renderRequestId;
             const input = document.getElementById('inputSearchClient');
             const container = document.getElementById('cycles-master-container');
             const val = input ? input.value.trim() : '';
 
             if (!container) return;
+
+            const activeDB = getAgentDB();
+            if (!activeDB) {
+                showListError(container, 'La base locale de cet agent est indisponible.');
+                return;
+            }
+
+            container.setAttribute('aria-busy', 'true');
             container.innerHTML = `
-                <div class="text-center py-4">
-                    <div class="spinner-border text-primary spinner-border-sm mb-2" role="status" style="width: 1.5rem; height: 1.5rem; border-width: 0.15em;">
-                        <span class="visually-hidden">Chargement...</span>
-                    </div>
-                    <div class="text-muted small" style="font-size: 0.75rem; font-weight: 500; letter-spacing: 0.5px;">
-                        Chargement des livrets...
-                    </div>
+                <div class="text-center bg-white border rounded-4 shadow-sm py-5 my-3" role="status">
+                    <div class="spinner-border spinner-border-sm mb-2" style="color:var(--nana-blue)" aria-hidden="true"></div>
+                    <div class="text-muted small">Chargement de vos cycles...</div>
                 </div>
             `;
+
             try {
-                const [clients, carnets, cycles, collectes] = await Promise.all([
+                const [clients, carnets, cycles, collectesBrutes] = await Promise.all([
                     activeDB.clients.toArray(),
                     activeDB.carnets.toArray(),
                     activeDB.cycles.toArray(),
-                    activeDB.collectes.toArray().then(collectes =>
-                        collectes.filter(collecte => !collecte.cancelled_at)
-                    )
+                    activeDB.collectes.toArray()
                 ]);
+                if (requestId !== renderRequestId) return;
 
-                const clientsTries = clients.sort((a, b) => {
-                    const nomA = `${a.nom} ${a.prenom}`.toLowerCase();
-                    const nomB = `${b.nom} ${b.prenom}`.toLowerCase();
-                    return nomA.localeCompare(nomB);
-                });
+                const collectes = collectesBrutes.filter(collecte => !collecte.cancelled_at);
+                const clientsTries = clients.sort((a, b) =>
+                    getClientName(a).localeCompare(getClientName(b), 'fr')
+                );
+                const carnetsParClient = new Map();
+                const cyclesParCarnet = new Map();
+                const collectesParReference = new Map();
 
-                const cyclesChronologiques = cycles.sort((a, b) => new Date(b.date_debut) - new Date(a.date_debut));
+                for (const carnet of carnets) {
+                    const key = String(carnet.client_id);
+                    if (!carnetsParClient.has(key)) carnetsParClient.set(key, []);
+                    carnetsParClient.get(key).push(carnet);
+                }
 
-                let html =
-                    `<div class="px-2 mb-2 text-muted small fw-bold text-uppercase" style="font-size:0.6rem;">${val ? val : 'TOUS LES CYCLES'}</div>`;
+                for (const cycle of cycles) {
+                    const key = String(cycle.carnet_id);
+                    if (!cyclesParCarnet.has(key)) cyclesParCarnet.set(key, []);
+                    cyclesParCarnet.get(key).push(cycle);
+                }
 
+                for (const collecte of collectes) {
+                    const references = new Set([collecte.cycle_uid, collecte.cycle_id]
+                        .filter(value => value !== null && value !== undefined)
+                        .map(String));
+                    for (const reference of references) {
+                        if (!collectesParReference.has(reference)) collectesParReference.set(reference, []);
+                        collectesParReference.get(reference).push(collecte);
+                    }
+                }
+
+                for (const carnetCycles of cyclesParCarnet.values()) {
+                    carnetCycles.sort((a, b) => {
+                        const dateA = Date.parse(a.date_debut) || 0;
+                        const dateB = Date.parse(b.date_debut) || 0;
+                        return dateB - dateA;
+                    });
+                }
+
+                let html = `<div class="d-flex justify-content-between align-items-center px-1 mb-3">
+                    <span class="text-muted small">${val
+                        ? `Résultats pour « ${escapeHtml(val)} »`
+                        : 'Tous les cycles'}</span>
+                    <span id="cycles-visible-count" class="badge rounded-pill" style="color:var(--nana-blue);background:#e8f0f1">
+                        Chargement...
+                    </span>
+                </div>`;
                 let auMoinsUnMatch = false;
+                let cyclesAffiches = 0;
 
-                clientsTries.forEach(client => {
-                    const matchClient = val ? `${client.nom} ${client.prenom}`.toLowerCase().includes(val
-                        .toLowerCase()) : true;
-                    const clientCarnets = carnets.filter(car => car.client_id === client.id);
+                for (const client of clientsTries) {
+                    const clientName = getClientName(client);
+                    if (val && !clientName.toLocaleLowerCase('fr').includes(val.toLocaleLowerCase('fr'))) continue;
 
-                    if (cycles.some(cy => cy.client_id === client.id)) {
-                        let clientHtml = '';
-                        let clientAffiche = false;
+                    let clientHtml = '';
+                    const clientCarnets = carnetsParClient.get(String(client.id)) || [];
 
-                        clientCarnets.forEach(carnet => {
-                            const numCarnet = carnet.numero;
-                            const carnetCycles = cyclesChronologiques.filter(cy => cy.carnet_id ===
-                                carnet.id);
+                    for (const carnet of clientCarnets) {
+                        const carnetCycles = cyclesParCarnet.get(String(carnet.id)) || [];
+                        if (carnetCycles.length === 0) continue;
 
-                            if (carnetCycles.length > 0 && matchClient) {
-                                clientAffiche = true;
-                                auMoinsUnMatch = true;
-                                clientHtml += `
-                                <div class="card border-0 shadow-sm mb-3" style="border-radius: 15px; overflow: hidden;">
-                                    <div class="card-header border-0 py-2 px-3 d-flex justify-content-between align-items-center" style="background: #f1f3f5;">
-                                        <span class="fw-bold" style="font-size: 0.7rem; color: #495057;">
-                                            <i class="bi bi-journal-bookmark-fill me-1"></i> CARNET: ${numCarnet}
-                                        </span>
-                                    </div>
-                                    <div class="card-body p-0">
-                            `;
+                        const carnetId = encodeURIComponent(String(carnet.id));
+                        const pointageUrl = `${pointageShellUrl}?carnet_id=${carnetId}`;
+                        clientHtml += `
+                            <section class="cycle-card card shadow-sm mb-3">
+                                <div class="cycle-card__header px-3 py-2 d-flex align-items-center gap-2">
+                                    <i class="bi bi-journal-bookmark-fill" aria-hidden="true"></i>
+                                    <span class="small fw-semibold">Carnet ${escapeHtml(carnet.numero || '—')}</span>
+                                </div>
+                                <div class="card-body p-0">`;
 
-                                carnetCycles.forEach((cycle, index) => {
-                                    const collectesCycle = collectes.filter(col => col
-                                        .cycle_uid === cycle.cycle_uid);
-
-                                    const nbrPointages = collectesCycle.reduce((sum, col) =>
-                                        sum + parseInt(col.pointage || 0), 0);
-                                    const progression = Math.min(Math.round((nbrPointages /
-                                        31) * 100), 100);
-                                    const brut = collectesCycle.reduce((sum, col) => sum +
-                                        parseFloat(col.montant || 0), 0);
-                                    const mise = parseFloat(cycle.montant_journalier || 0);
-
-                                    const estTermine = cycle.statut === 'termine' ||
-                                        nbrPointages >= 31;
-                                    const estSynchro = cycle.synced === 1;
-                                    const afficherSomme = estTermine && (!cycle.retire_at ||
-                                        cycle.retire_at === "null");
-                                    const peutAgir = (nbrPointages === 0);
-
-                                    clientHtml += `
-                                    <div class="px-3 py-3 ${index !== carnetCycles.length - 1 ? 'border-bottom' : ''}">
-                                        <div class="d-flex justify-content-between align-items-start mb-2">
-                                            <div style="flex: 1;">
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <a href="/pwa/pointage-shell?carnet_id=${carnet.id}" class="text-decoration-none fw-bolder text-dark" style="font-size: 1.1rem;">
-                                                        ${cycle.montant_journalier} F
-                                                    </a>
-                                                    ${estTermine 
-                                                        ? '<span class="badge bg-success" style="font-size: 0.55rem;">Clôturé</span>' 
-                                                        : `<span class="badge bg-light text-primary border" style="font-size: 0.55rem;">${nbrPointages} / 31 pts</span>`
-                                                    }
-                                                    <i class="bi ${estSynchro ? 'bi-cloud-check-fill text-info' : 'bi-cloud-arrow-up text-warning'}" style="font-size: 0.8rem;"></i>
-                                                </div>
-                                                <div class="text-muted mt-1" style="font-size: 0.7rem;">
-                                                    <i class="bi bi-cash-stack me-1"></i>Cumul: <strong>${brut.toLocaleString()} F</strong>
-                                                </div>
-                                            </div>
-
-                                            <div class="text-end">
-                                                ${afficherSomme ? `
-                                                            <div class="bg-primary text-white px-2 py-1 rounded-3 mb-1" style="font-size: 0.8rem; font-weight: 700;">Net: ${(cycle.solde_restant_net || 0).toLocaleString()} F</div>
-                                                            <div style="font-size: 0.55rem; color: #dc3545;">Com: -${mise.toLocaleString()} F</div>
-                                                        ` : `
-                                                            <div class="d-flex gap-3 justify-content-end align-items-center mt-1">
-                                                                ${peutAgir ? `
-                                                            <i onclick="ouvrirModif(${cycle.id})" class="bi bi-pencil-square text-muted fs-5" style="cursor:pointer;"></i>
-                                                            <i onclick="supprimerCycle(${cycle.id})" class="bi bi-trash text-danger fs-5" style="cursor:pointer;"></i>
-                                                        ` : '<span class="text-muted small" style="font-size:0.6rem;"><i class="bi bi-lock-fill"></i> Actif</span>'}
-                                                            </div>
-                                                        `}
-                                            </div>
-                                        </div>
-
-                                        <div class="progress" style="height: 6px; background-color: #eee; border-radius: 10px;">
-                                            <div class="progress-bar ${progression >= 100 ? 'bg-success' : 'bg-primary'}" 
-                                                 role="progressbar" style="width: ${progression}%;"></div>
-                                        </div>
-
-                                        <div class="mt-2 d-flex justify-content-between align-items-center">
-                                            <small class="text-muted" style="font-size: 0.6rem;">
-                                                <i class="bi bi-calendar3 me-1"></i>Lancé le ${new Date(cycle.date_debut).toLocaleDateString('fr-FR')}
-                                            </small>
-                                            <a href="/pwa/pointage-shell?carnet_id=${carnet.id}" class="btn btn-link p-0 text-decoration-none shadow-none" style="font-size: 0.65rem;">Ouvrir <i class="bi bi-arrow-right"></i></a>
-                                        </div>
-                                    </div>
-                                `;
-                                });
-                                clientHtml += `</div></div>`;
+                        carnetCycles.forEach((cycle, index) => {
+                            cyclesAffiches++;
+                            const references = new Set(
+                                [cycle.cycle_uid, cycle.id]
+                                    .filter(value => value !== null && value !== undefined)
+                                    .map(String)
+                            );
+                            const cycleCollectes = new Map();
+                            for (const reference of references) {
+                                for (const collecte of collectesParReference.get(reference) || []) {
+                                    cycleCollectes.set(String(collecte.collecte_uid ?? collecte.id ?? cycleCollectes.size), collecte);
+                                }
                             }
+                            const collectesCycle = [...cycleCollectes.values()];
+                            const nbrPointages = countPointages(collectesCycle);
+                            const objectifBrut = Number(cycle.nombre_jours_objectif);
+                            const objectif = Number.isFinite(objectifBrut) && objectifBrut > 0
+                                ? objectifBrut
+                                : 31;
+                            const progression = Math.max(0, Math.min(
+                                Math.round((nbrPointages / objectif) * 100),
+                                100
+                            ));
+                            const brut = collectesCycle.reduce((sum, collecte) =>
+                                sum + parseAmount(collecte.montant), 0);
+                            const mise = parseAmount(cycle.montant_journalier);
+                            const estTermine = cycle.statut === 'termine' || nbrPointages >= objectif;
+                            const estSynchro = Number(cycle.synced) === 1;
+                            const afficherSomme = estTermine && (!cycle.retire_at || cycle.retire_at === 'null');
+                            const peutAgir = nbrPointages === 0;
+                            const bordure = index !== carnetCycles.length - 1 ? 'border-bottom' : '';
+                            const montantJournalier = escapeHtml(cycle.montant_journalier ?? '—');
+                            const cycleId = escapeHtml(cycle.id);
+
+                            clientHtml += `
+                                <article class="px-3 py-3 ${bordure}">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                                        <div class="min-w-0">
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <a href="${pointageUrl}" class="text-decoration-none fw-bold"
+                                                   style="color:var(--nana-blue);font-size:1.08rem">
+                                                    ${montantJournalier} F
+                                                </a>
+                                                ${estTermine
+                                                    ? '<span class="badge bg-success">Clôturé</span>'
+                                                    : `<span class="badge border" style="color:var(--nana-blue);background:#f4f7f6">${nbrPointages} / ${objectif} pts</span>`
+                                                }
+                                                <span class="small" title="${estSynchro ? 'Synchronisé' : 'En attente de synchronisation'}">
+                                                    <i class="bi ${estSynchro ? 'bi-cloud-check-fill text-success' : 'bi-cloud-arrow-up text-warning'}"
+                                                       aria-hidden="true"></i>
+                                                    <span class="visually-hidden">${estSynchro ? 'Synchronisé' : 'En attente de synchronisation'}</span>
+                                                </span>
+                                            </div>
+                                            <div class="text-muted small mt-1">
+                                                <i class="bi bi-cash-stack me-1" aria-hidden="true"></i>
+                                                Cumul : <strong>${brut.toLocaleString('fr-FR')} F</strong>
+                                            </div>
+                                        </div>
+
+                                        <div class="text-end flex-shrink-0">
+                                            ${afficherSomme ? `
+                                                <div class="fw-bold text-white px-2 py-1 rounded-3 mb-1"
+                                                     style="font-size:.82rem;background:var(--nana-blue)">
+                                                    Net : ${parseAmount(cycle.solde_restant_net).toLocaleString('fr-FR')} F
+                                                </div>
+                                                <div class="small text-danger">Commission : −${mise.toLocaleString('fr-FR')} F</div>
+                                            ` : peutAgir ? `
+                                                <div class="d-flex gap-1">
+                                                    <button type="button" class="cycle-action text-secondary"
+                                                            data-cycle-action="edit" data-cycle-id="${cycleId}"
+                                                            aria-label="Modifier le cycle de ${montantJournalier} francs">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                    <button type="button" class="cycle-action text-danger"
+                                                            data-cycle-action="delete" data-cycle-id="${cycleId}"
+                                                            aria-label="Supprimer le cycle de ${montantJournalier} francs">
+                                                        <i class="bi bi-trash" aria-hidden="true"></i>
+                                                    </button>
+                                                </div>
+                                            ` : '<span class="small text-muted"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>En cours</span>'}
+                                        </div>
+                                    </div>
+
+                                    <div class="progress" style="height:7px;background:#e8eeec"
+                                         role="progressbar" aria-label="Progression du cycle"
+                                         aria-valuenow="${progression}" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar ${progression >= 100 ? 'bg-success' : ''}"
+                                             style="width:${progression}%;background-color:var(--nana-blue)"></div>
+                                    </div>
+
+                                    <div class="mt-2 d-flex justify-content-between align-items-center gap-2">
+                                        <small class="text-muted">
+                                            <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>
+                                            Début : ${escapeHtml(formatDate(cycle.date_debut))}
+                                        </small>
+                                        <a href="${pointageUrl}" class="btn btn-sm fw-semibold text-decoration-none"
+                                           style="color:var(--nana-blue)">
+                                            Ouvrir <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                                        </a>
+                                    </div>
+                                </article>
+                            `;
                         });
 
-                        if (clientAffiche) {
-                            html += `
-                            <div class="client-group mb-4 px-1">
-                                <div class="d-flex align-items-center mb-2 mt-3">
-                                    <div class="bg-dark rounded-circle d-flex align-items-center justify-content-center text-white me-2 shadow-sm" style="width: 35px; height: 35px; font-weight: 800; font-size: 0.9rem;">
-                                        ${client.nom.charAt(0).toUpperCase()}
-                                    </div>
-                                    <h6 class="mb-0 fw-black text-dark" style="font-size: 1.1rem; letter-spacing: -0.5px;">${client.nom.toUpperCase()} ${client.prenom.toUpperCase()}</h6>
+                        clientHtml += '</div></section>';
+                    }
+
+                    if (clientHtml) {
+                        auMoinsUnMatch = true;
+                        const initiale = escapeHtml(clientName.charAt(0).toLocaleUpperCase('fr'));
+                        html += `
+                            <section class="mb-4">
+                                <div class="d-flex align-items-center gap-3 mb-2">
+                                    <div class="cycle-client__avatar rounded-circle d-flex align-items-center justify-content-center"
+                                         aria-hidden="true">${initiale}</div>
+                                    <h2 class="h6 fw-bold mb-0 text-dark">${escapeHtml(clientName)}</h2>
                                 </div>
                                 ${clientHtml}
-                            </div>
+                            </section>
                         `;
-                        }
                     }
-                });
+                }
 
+                if (requestId !== renderRequestId) return;
+                container.removeAttribute('aria-busy');
                 if (!auMoinsUnMatch) {
-                    container.innerHTML = html + `
-                    <div class="text-center py-5 px-3">
-                        <!-- Illustration SVG minimaliste d'un dossier vide -->
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="120" height="120" class="mb-4 opacity-75">
-                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" fill="#f1f2f6"/>
-                            <circle cx="12" cy="13" r="3" fill="#dfe4ea"/>
-                            <path d="M12 12v2M12 15h.01" stroke="#a4b0be" stroke-width="2" stroke-linecap="round"/>
-                        </svg>
-                        
-                        <h5 class="fw-bold text-secondary mb-1">Livret totalement vide</h5>
-                        <p class="text-muted small mx-auto mb-0" style="max-width: 260px;">
-                            Aucun mouvement ni cycle de pointage n'a été détecté localement.
-                        </p>
-                    </div>`;
+                    container.innerHTML = `
+                        <div class="text-center bg-white border rounded-4 shadow-sm py-5 px-3">
+                            <span class="d-inline-flex rounded-circle align-items-center justify-content-center mb-3"
+                                  style="width:56px;height:56px;color:var(--nana-blue);background:#edf3f3">
+                                <i class="bi ${val ? 'bi-search' : 'bi-journal-x'} fs-4" aria-hidden="true"></i>
+                            </span>
+                            <h2 class="h6 fw-bold text-dark">${val ? 'Aucun résultat' : 'Aucun cycle disponible'}</h2>
+                            <p class="small text-muted mb-0">${val
+                                ? 'Essayez un autre nom de client.'
+                                : 'Les cycles apparaîtront ici après le chargement des données.'}</p>
+                        </div>
+                    `;
                     return;
                 }
 
                 container.innerHTML = html;
+                const countElement = container.querySelector('#cycles-visible-count');
+                if (countElement) {
+                    countElement.textContent = `${cyclesAffiches} ${cyclesAffiches === 1 ? 'cycle' : 'cycles'}`;
+                }
             } catch (error) {
-                console.error("Erreur d'affichage des cycles:", error);
+                if (requestId !== renderRequestId) return;
+                console.error('Erreur d’affichage des cycles :', error);
+                container.removeAttribute('aria-busy');
+                showListError(container, 'Impossible de charger les cycles pour le moment.');
             }
         }
+
+        document.getElementById('cycles-master-container')?.addEventListener('click', event => {
+            if (!(event.target instanceof Element)) return;
+            const action = event.target.closest('[data-cycle-action]');
+            if (!action) return;
+
+            const id = Number(action.dataset.cycleId);
+            if (!Number.isSafeInteger(id) || id <= 0) {
+                console.error('Identifiant de cycle local invalide.');
+                return;
+            }
+
+            if (action.dataset.cycleAction === 'edit') ouvrirModif(id);
+            if (action.dataset.cycleAction === 'delete') supprimerCycle(id);
+        });
 
         // --- 3. ACTIONS DE MODIFICATION SWEETALERT2 ---
         async function ouvrirModif(id) {
             const activeDB = getAgentDB();
             try {
-                const cycle = await activeDB.cycles.get(id);
+                if (!activeDB) throw new Error('Base locale indisponible.');
+                let cycle;
+                try {
+                    cycle = await activeDB.cycles.get(id);
+                } catch (error) {
+                    console.error('Erreur de lecture du cycle avant suppression :', error);
+                    return Swal.fire({
+                        icon: 'error',
+                        title: 'Cycle inaccessible',
+                        text: 'Impossible de vérifier ce cycle sur cet appareil.'
+                    });
+                }
                 if (!cycle) return;
 
                 const {
@@ -320,25 +512,26 @@
                     html: `
                     <div class="p-2 text-start">
                         <label class="form-label small fw-bold text-muted mb-1">Montant journalier (F)</label>
-                        <input type="number" id="swal-edit-montant" class="form-control border-0 bg-light p-3 text-center fw-bold custom-input-clean" 
-                               value="${cycle.montant_journalier}" style="border-radius: 12px; font-size: 1.2rem;">
+                        <input type="number" id="swal-edit-montant" class="form-control p-3 text-center fw-bold"
+                               min="100" step="1" inputmode="numeric" value="${escapeHtml(cycle.montant_journalier)}"
+                               style="border-radius: 12px; font-size: 1.2rem;">
                         <div id="swal-error-montant" class="text-danger mt-1 d-none" style="font-size: 0.75rem;">
-                            <i class="bi bi-exclamation-circle me-1"></i> Minimum 100 F requis.
+                            <i class="bi bi-exclamation-circle me-1"></i> Entrez un montant entier d’au moins 100 F.
                         </div>
                     </div>
                 `,
                     showCancelButton: true,
                     confirmButtonText: 'Enregistrer',
                     cancelButtonText: 'Annuler',
-                    confirmButtonColor: '#3085d6',
+                    confirmButtonColor: '#134E5E',
                     reverseButtons: true,
                     didOpen: () => {
                         const input = document.getElementById('swal-edit-montant');
                         if (input) input.focus();
                     },
                     preConfirm: () => {
-                        const montant = parseFloat(document.getElementById('swal-edit-montant').value) || 0;
-                        if (montant < 100) {
+                        const montant = Number(document.getElementById('swal-edit-montant').value);
+                        if (!Number.isSafeInteger(montant) || montant < 100) {
                             document.getElementById('swal-error-montant').classList.remove('d-none');
                             return false;
                         }
@@ -346,7 +539,7 @@
                     }
                 });
 
-                if (nouveauMontant) {
+                if (nouveauMontant !== undefined) {
                     await activeDB.cycles.update(id, {
                         montant_journalier: nouveauMontant,
                         synced: 0
@@ -355,23 +548,45 @@
                     Swal.fire({
                         icon: 'success',
                         title: 'Mis à jour !',
+                        confirmButtonColor: '#134E5E',
                         timer: 1000,
                         showConfirmButton: false
                     });
                     await afficherCyclesRegroupes();
                 }
             } catch (error) {
-                console.error(error);
+                console.error('Erreur de modification du cycle :', error);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Modification impossible',
+                    text: 'Le cycle n’a pas pu être modifié sur cet appareil.'
+                });
             }
         }
 
         // --- 4. ACTION DE SUPPRESSION SWEETALERT2 ---
         async function supprimerCycle(id) {
             const activeDB = getAgentDB();
+            if (!activeDB) {
+                return Swal.fire({
+                    icon: 'error',
+                    title: 'Base locale indisponible',
+                    text: 'Reconnectez-vous à votre espace agent puis réessayez.'
+                });
+            }
+
+            const cycle = await activeDB.cycles.get(id);
+            if (!cycle) {
+                return Swal.fire({
+                    icon: 'error',
+                    title: 'Cycle introuvable',
+                    text: 'La liste va être actualisée.'
+                }).then(afficherCyclesRegroupes);
+            }
 
             const result = await Swal.fire({
                 title: 'Supprimer ce cycle ?',
-                text: "Cette action effacera définitivement le cycle et ses paramètres en local.",
+                text: 'Le cycle et ses collectes seront retirés de cet appareil. La suppression ne sera pas envoyée au serveur : un cycle déjà synchronisé peut réapparaître au prochain chargement.',
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
@@ -383,20 +598,40 @@
 
             if (result.isConfirmed) {
                 try {
-                    await activeDB.cycles.delete(id);
+                    await activeDB.transaction('rw', activeDB.cycles, activeDB.collectes, async () => {
+                        const cycleActuel = await activeDB.cycles.get(id);
+                        if (!cycleActuel) throw new Error('Cycle introuvable.');
+
+                        const collectesAssociees = getCollectesCycle(
+                            cycleActuel,
+                            await activeDB.collectes.toArray()
+                        );
+                        const pointages = collectesAssociees.filter(collecte => !collecte.cancelled_at);
+                        if (countPointages(pointages) > 0) {
+                            throw new Error('Un cycle avec des pointages ne peut pas être supprimé.');
+                        }
+
+                        await activeDB.collectes.bulkDelete(
+                            collectesAssociees.map(collecte => collecte.id)
+                        );
+                        await activeDB.cycles.delete(id);
+                    });
                     Swal.fire({
                         title: 'Supprimé !',
                         icon: 'success',
+                        confirmButtonColor: '#134E5E',
                         timer: 1000,
                         showConfirmButton: false
                     });
                     await afficherCyclesRegroupes();
                 } catch (error) {
-                    console.error(error);
+                    console.error('Erreur de suppression du cycle :', error);
                     Swal.fire({
                         icon: 'error',
-                        title: 'Erreur',
-                        text: 'Impossible de supprimer ce cycle.'
+                        title: 'Suppression impossible',
+                        text: error.message === 'Un cycle avec des pointages ne peut pas être supprimé.'
+                            ? error.message
+                            : 'Le cycle local n’a pas pu être supprimé.'
                     });
                 }
             }
@@ -404,26 +639,45 @@
 
         // --- 5. ENGINES DE RECHERCHE & DATALIST ---
         async function viderRecherche() {
-            document.getElementById('inputSearchClient').value = '';
+            const input = document.getElementById('inputSearchClient');
+            if (!input) return;
+            input.value = '';
             gererAffichageCroix();
             await afficherCyclesRegroupes();
         }
 
         function gererAffichageCroix() {
-            const val = document.getElementById('inputSearchClient').value.trim();
-            document.getElementById('btnViderRecherche').classList.toggle('d-none', val.length === 0);
-            if (val.length === 0) afficherCyclesRegroupes();
+            const input = document.getElementById('inputSearchClient');
+            const clearButton = document.getElementById('btnViderRecherche');
+            if (!input || !clearButton) return;
+            const val = input.value.trim();
+            clearButton.classList.toggle('d-none', val.length === 0);
         }
 
         async function initialiserRecherche() {
             const activeDB = getAgentDB();
-            if (!activeDB) return;
+            const container = document.getElementById('cycles-master-container');
+            if (!activeDB) {
+                if (container) showListError(container, 'La base locale de cet agent est indisponible.');
+                return;
+            }
 
-            const clients = await activeDB.clients.toArray();
-            const dl = document.getElementById('datalistClientsCycles');
-            if (dl) dl.innerHTML = clients.map(c => `<option value="${c.nom} ${c.prenom}">`).join('');
+            try {
+                const clients = await activeDB.clients.toArray();
+                const dl = document.getElementById('datalistClientsCycles');
+                if (dl) {
+                    dl.replaceChildren(...clients.map(client => {
+                        const option = document.createElement('option');
+                        option.value = getClientName(client);
+                        return option;
+                    }));
+                }
 
-            await afficherCyclesRegroupes();
+                await afficherCyclesRegroupes();
+            } catch (error) {
+                console.error('Erreur d’initialisation de la recherche des cycles :', error);
+                if (container) showListError(container, 'Impossible de charger les données des clients.');
+            }
         }
 
         // Chargement initial au boot de la PWA
