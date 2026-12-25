@@ -2,17 +2,18 @@
 
 @section('header')
 <div class="d-flex align-items-center w-100 bg-white py-1">
-    <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
-        <i class="bi bi-list fs-3 me-3"></i>
+    <button type="button" onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0"
+            aria-label="Ouvrir le menu">
+        <i class="bi bi-list fs-3" aria-hidden="true"></i>
     </button>
     <div class="d-flex align-items-center flex-grow-1">
-        <h5 class="fw-bold mb-0 text-primary">Mes commissions</h5>
+        <h1 class="h5 fw-bold mb-0" style="color:var(--nana-blue)">Mes commissions</h1>
     </div>
 </div>
 @endsection
 
 @section('content')
-<div class="container py-3" style="padding-bottom: 80px;">
+<div class="container gains-page py-3">
     <div class="d-flex align-items-end justify-content-between gap-3 mb-2">
         <div>
             <label for="commission-month" class="form-label small fw-semibold text-secondary mb-1">Mois de paie</label>
@@ -106,6 +107,69 @@
         </section>
     </div>
 </div>
+
+<style>
+    .gains-page {
+        max-width: 860px;
+        padding-bottom: max(6rem, env(safe-area-inset-bottom)) !important;
+    }
+
+    .gains-page .card {
+        border: 1px solid #e5ecea !important;
+    }
+
+    .gains-page .text-primary {
+        color: var(--nana-blue, #134e5e) !important;
+    }
+
+    .gains-page .text-success {
+        color: #638f32 !important;
+    }
+
+    .gains-page .bg-primary-subtle {
+        color: var(--nana-blue, #134e5e) !important;
+        background-color: #e8f0f1 !important;
+    }
+
+    .gains-page .bg-success-subtle {
+        color: #557d2c !important;
+        background-color: #edf4e6 !important;
+    }
+
+    .gains-page .bg-info-subtle {
+        color: var(--nana-blue, #134e5e) !important;
+        background-color: #e8f0f1 !important;
+    }
+
+    .gains-page .text-info {
+        color: var(--nana-blue, #134e5e) !important;
+    }
+
+    .gains-page .nav-pills {
+        border: 1px solid #e1eae7;
+        background-color: #f1f6f4 !important;
+    }
+
+    .gains-page .nav-pills .nav-link {
+        color: #536560;
+    }
+
+    .gains-page .nav-pills .nav-link.active {
+        color: #fff;
+        background-color: var(--nana-blue, #134e5e);
+    }
+
+    .gains-page #commission-month {
+        min-height: 42px;
+        border-color: #dce5e3;
+        border-radius: 10px;
+    }
+
+    .gains-page #commission-month:focus {
+        border-color: var(--nana-blue, #134e5e);
+        box-shadow: 0 0 0 .2rem rgba(19, 78, 94, .12);
+    }
+</style>
 
 <script type="module">
     import { getAgentDB, getCurrentAgentMatricule, getAgentLastSync } from '/js/db-manager.js';

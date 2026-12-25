@@ -3,12 +3,13 @@
 @section('header')
     <div class="d-flex align-items-center w-100 bg-white py-1">
 
-        <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
-            <i class="bi bi-list fs-3 me-3"></i>
+        <button type="button" onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0"
+                aria-label="Ouvrir le menu">
+            <i class="bi bi-list fs-3" aria-hidden="true"></i>
         </button>
 
         <div class="d-flex align-items-center justify-content-between flex-grow-1">
-            <span class="fw-bold text-dark fs-5 text-primary">Synchronisation</span>
+            <h1 class="h5 fw-bold mb-0" style="color:var(--nana-blue)">Synchronisation</h1>
 
             <span id="network-status-badge"
                 class="badge rounded-pill px-3 py-2 shadow-sm border small transition-status animate-fade">
@@ -20,14 +21,14 @@
 @endsection
 
 @section('content')
-    <div class="container-fluid p-0" style="background-color: #f8f9fa; min-height: 100vh;">
-        <div class="p-4" style="padding-bottom: 180px !important;">
+    <div id="sync-page" class="container-fluid p-0">
+        <div class="sync-page-content p-4">
 
-            <div class="card shadow-sm border-0 mb-4" style="border-radius: 16px;">
+            <div class="sync-summary-card card shadow-sm border-0 mb-4">
                 <div class="card-body p-4">
                     <div class="d-flex align-items-center mb-4">
-                        <div class="icon-box bg-primary-subtle rounded-3 p-3 me-3 text-primary">
-                            <i class="bi bi-cloud-upload-fill fs-3"></i>
+                        <div class="icon-box rounded-3 p-3 me-3">
+                            <i class="bi bi-cloud-upload-fill fs-3" aria-hidden="true"></i>
                         </div>
                         <div>
                             <h5 class="fw-bold mb-1">Données à envoyer</h5>
@@ -82,33 +83,88 @@
             </div>
         </div>
 
-        <div class="bg-white border-top p-3" style="position: fixed; bottom: 60px; left: 0; right: 0; z-index: 1030;">
-            <button id="btn-sync" class="btn btn-success w-100 py-3 fw-bold shadow-sm" style="border-radius: 15px;">
+        <div class="sync-footer bg-white border-top p-3">
+            <button id="btn-sync" class="btn btn-success sync-submit w-100 py-3 fw-bold shadow-sm">
                 <i class="bi bi-cloud-arrow-up-fill me-2"></i> SYNCHRONISER MAINTENANT
             </button>
         </div>
     </div>
 
     <style>
-        /* Configuration structurelle et animations d'état de connexion */
-        body {
-            padding-bottom: 70px;
+        #sync-page {
+            min-height: 100vh;
+            background: var(--nana-bg, #f4f7f6);
+            padding-bottom: 110px;
         }
 
-        .transition-status {
+        .sync-page-content {
+            max-width: 820px;
+            min-height: 100vh;
+            margin: 0 auto;
+            padding-bottom: max(180px, calc(120px + env(safe-area-inset-bottom))) !important;
+        }
+
+        .sync-summary-card {
+            border: 1px solid #e5ecea !important;
+            border-radius: 18px;
+        }
+
+        .icon-box {
+            color: var(--nana-blue, #134e5e);
+            background: #e8f0f1;
+        }
+
+        .sync-footer {
+            position: fixed;
+            right: 0;
+            bottom: 60px;
+            left: 0;
+            z-index: 1030;
+            padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+            box-shadow: 0 -4px 16px rgba(24, 50, 44, .06);
+        }
+
+        .sync-submit {
+            min-height: 54px;
+            border: 0;
+            border-radius: 14px;
+            background-color: var(--nana-green, #78b13f);
+            color: #fff;
+        }
+
+        .sync-submit:hover,
+        .sync-submit:focus {
+            background-color: #659a32;
+            color: #fff;
+        }
+
+        .sync-submit:disabled {
+            background-color: #a7c581;
+            color: #fff;
+        }
+
+        #sync-page .sync-batch-card {
+            border: 1px solid #e5ecea;
+        }
+
+        #network-status-badge.transition-status {
             transition: all 0.4s ease-in-out;
         }
 
-        .bg-online {
-            background-color: #d1e7dd !important;
-            color: #0f5132 !important;
-            border-color: #badbcc !important;
+        #network-status-badge.bg-online {
+            background-color: #edf4e6 !important;
+            color: #557d2c !important;
+            border-color: #d7e7c7 !important;
         }
 
-        .bg-offline {
+        #network-status-badge.bg-offline {
             background-color: #f8d7da !important;
             color: #842029 !important;
             border-color: #f5c2c7 !important;
+        }
+
+        body {
+            padding-bottom: 70px;
         }
 
         /* Effet Skeleton Loading pour le chargement initial des compteurs */
@@ -145,32 +201,38 @@
         }
 
         /* Fallbacks rétrocompatibilité Bootstrap */
-        .bg-primary-subtle {
-            background-color: #cfe2ff;
+        #sync-page .bg-primary-subtle {
+            color: var(--nana-blue, #134e5e);
+            background-color: #e8f0f1;
         }
 
-        .text-primary {
-            color: #0d6efd !important;
+        #sync-page .text-primary {
+            color: var(--nana-blue, #134e5e) !important;
         }
 
-        .bg-success-subtle {
-            background-color: #d1e7dd;
+        #sync-page .bg-success-subtle {
+            background-color: #edf4e6;
         }
 
-        .text-success {
-            color: #198754 !important;
+        #sync-page .text-success {
+            color: #638f32 !important;
         }
 
-        .bg-warning-subtle {
+        #sync-page .bg-warning-subtle {
             background-color: #fff3cd;
         }
 
-        .text-warning {
+        #sync-page .text-warning {
             color: #856404 !important;
         }
 
-        .rounded-4 {
-            border-radius: 24px !important;
+        #sync-page .rounded-4 {
+            border-radius: 18px !important;
+        }
+
+        #sync-page .sync-submit:focus-visible {
+            outline: 3px solid var(--nana-blue, #134e5e);
+            outline-offset: 3px;
         }
     </style>
 
@@ -205,14 +267,16 @@
 
             // 3. Mise à jour de l'UI
             if (isActuallyOnline) {
-                badge.className = "badge rounded-pill ... bg-online";
+                badge.classList.remove('bg-offline');
+                badge.classList.add('bg-online');
                 text.innerText = "En ligne";
                 if (btnSync) {
                     btnSync.disabled = false;
                     btnSync.innerHTML = `<i class="bi bi-cloud-arrow-up-fill me-2"></i> SYNCHRONISER MAINTENANT`;
                 }
             } else {
-                badge.className = "badge rounded-pill ... bg-offline";
+                badge.classList.remove('bg-online');
+                badge.classList.add('bg-offline');
                 text.innerText = isSystemOnline ? "Connexion limitée (no data)" : "Hors-ligne";
                 if (btnSync) {
                     btnSync.disabled = true;
@@ -317,7 +381,7 @@
                             showCancelButton: true,
                             confirmButtonText: 'Oui, synchroniser',
                             cancelButtonText: 'Annuler',
-                            confirmButtonColor: '#198754',
+                            confirmButtonColor: '#78B13F',
                             cancelButtonColor: '#6c757d'
                         }).then((result) => {
                             if (result.isConfirmed) {
@@ -1180,7 +1244,7 @@
                 const montant = new Intl.NumberFormat('fr-FR').format(batch.total_montant);
 
                 return `
-                <div class="d-flex align-items-center bg-white p-3 rounded-3 shadow-sm mb-2">
+                <div class="sync-batch-card d-flex align-items-center bg-white p-3 rounded-3 shadow-sm mb-2">
                     <i class="bi ${iconClass} fs-5 me-3"></i>
                     <div class="flex-grow-1">
                         <small class="text-muted d-block">${date}</small>
