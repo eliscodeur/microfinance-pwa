@@ -149,11 +149,12 @@ class PwaController extends Controller
                 ->get();
 
             // 📊 Calcul des statistiques historiques pour la courbe (CORRIGÉ)
+            $debutPeriodeHistorique = now()->subMonths(5)->startOfMonth();
             $historiqueVolumeMensuel = DB::table('collectes')
                 ->join('cycles', 'collectes.cycle_id', '=', 'cycles.id')
                 ->join('carnets', 'cycles.carnet_id', '=', 'carnets.id')
                 ->where('carnets.agent_id', $agent->id) // CORRIGÉ : Passage direct par carnets.agent_id
-                ->where('collectes.created_at', '>=', now()->subMonths(6)->startOfMonth())
+                ->where('collectes.created_at', '>=', $debutPeriodeHistorique)
                 ->select(
                     DB::raw("DATE_FORMAT(collectes.created_at, '%Y-%m') as mois"),
                     DB::raw("SUM(collectes.montant) as total_volume")
