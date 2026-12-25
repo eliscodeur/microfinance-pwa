@@ -1,60 +1,128 @@
 @extends('pwa.layouts.app')
 @section('header')
-<div class="d-flex align-items-center w-100 bg-white py-1">
-    
-        <button onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0">
-            <i class="bi bi-list fs-3 me-3"></i>
+    <div class="d-flex align-items-center w-100 bg-white py-1">
+        <button type="button" onclick="toggleSidebar()" class="btn btn-link text-dark p-0 me-3 border-0"
+                aria-label="Ouvrir le menu">
+            <i class="bi bi-list fs-3" aria-hidden="true"></i>
         </button>
-    
-    <div class="d-flex align-items-center justify-content-between flex-grow-1">
-        <span class="fw-bold text-primary fs-5">Sécurité</span>
-        
+        <div class="flex-grow-1">
+            <span class="fw-bold fs-5" style="color:var(--nana-blue)">Sécurité</span>
+        </div>
     </div>
-
-</div>
 @endsection
 @section('content')
-<div class="container py-3">
-    <!-- <div class="card border-0 shadow-sm mb-4" style="border-radius: 20px; background: linear-gradient(135deg, #134E5E, #2d7a8c); color: white;">
-        <div class="card-body p-4 text-center">
-            <div class="bg-white bg-opacity-25 rounded-circle d-inline-flex align-items-center justify-content-center mb-2" style="width: 50px; height: 50px;">
-                <i class="bi bi-shield-lock fs-3 text-white"></i>
+<style>
+    .pin-page {
+        max-width: 620px;
+        padding-bottom: max(2rem, env(safe-area-inset-bottom));
+    }
+
+    .pin-page__intro {
+        color: #64736f;
+        font-size: .92rem;
+        line-height: 1.55;
+    }
+
+    .pin-page__card {
+        border: 1px solid #e5ecea;
+        border-radius: 20px;
+    }
+
+    .pin-page__field label {
+        color: #394a46;
+        font-size: .88rem;
+        font-weight: 700;
+    }
+
+    .pin-page__input {
+        min-height: 54px;
+        border: 1px solid #dce5e3;
+        border-radius: 13px;
+        background: #fbfcfc;
+        font-size: 1.15rem;
+        letter-spacing: .45rem;
+    }
+
+    .pin-page__input:focus {
+        border-color: var(--nana-blue, #134e5e);
+        background: #fff;
+        box-shadow: 0 0 0 .2rem rgba(19, 78, 94, .12);
+    }
+
+    .pin-page__notice {
+        color: #52635e;
+        background: #f1f6f4;
+        border: 1px solid #e0ebe6;
+        border-radius: 12px;
+        font-size: .85rem;
+        line-height: 1.5;
+    }
+
+    .pin-page__submit {
+        min-height: 54px;
+        border: 0;
+        border-radius: 13px;
+        background: var(--nana-blue, #134e5e);
+    }
+
+    .pin-page__submit:hover,
+    .pin-page__submit:focus {
+        background: #0e414e;
+    }
+</style>
+
+<div class="container pin-page py-4">
+    <div class="mb-4">
+        <div class="d-flex align-items-center gap-3 mb-2">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-3"
+                  style="width:48px;height:48px;background:#e8f0f1;color:var(--nana-blue)">
+                <i class="bi bi-shield-lock fs-4" aria-hidden="true"></i>
+            </span>
+            <div>
+                <h1 class="h4 fw-bold mb-1" style="color:var(--nana-blue)">Modifier mon PIN</h1>
+                <p class="pin-page__intro mb-0">Choisissez un nouveau code à 4 chiffres pour protéger votre accès.</p>
             </div>
-            <h4 class="fw-bold mb-1">Sécurité</h4>
-            <p class="mb-0 opacity-75 small">Modifier mon code PIN agent</p>
         </div>
-    </div> -->
+    </div>
 
-    <div class="card border-0 shadow-sm p-4" style="border-radius: 20px;">
-        <div class="mb-3">
-            <label class="small fw-bold text-muted mb-2">ANCIEN CODE PIN</label>
-            <input type="password" id="old-pin" class="form-control form-control-lg text-center" 
-                   inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code"
-                   style="letter-spacing: 0.5rem; border-radius: 15px; background: #f8f9fa;">
+    <div class="card pin-page__card shadow-sm p-3 p-sm-4">
+        <form id="pin-change-form" novalidate>
+            <div class="pin-page__field mb-4">
+                <label for="old-pin" class="form-label mb-2">Ancien code PIN</label>
+                <input type="password" id="old-pin" class="form-control pin-page__input text-center"
+                       inputmode="numeric" pattern="[0-9]{4}" maxlength="4" minlength="4"
+                       autocomplete="current-password" aria-describedby="pin-format-help" required>
+            </div>
+
+            <div class="pin-page__field mb-4">
+                <label for="new-pin" class="form-label mb-2">Nouveau code PIN</label>
+                <input type="password" id="new-pin" class="form-control pin-page__input text-center"
+                       inputmode="numeric" pattern="[0-9]{4}" maxlength="4" minlength="4"
+                       autocomplete="new-password" aria-describedby="pin-format-help" required>
+            </div>
+
+            <div class="pin-page__field mb-4">
+                <label for="confirm-pin" class="form-label mb-2">Confirmer le nouveau PIN</label>
+                <input type="password" id="confirm-pin" class="form-control pin-page__input text-center"
+                       inputmode="numeric" pattern="[0-9]{4}" maxlength="4" minlength="4"
+                       autocomplete="new-password" aria-describedby="pin-format-help" required>
+            </div>
+            <p id="pin-format-help" class="small text-muted mb-4">Utilisez uniquement des chiffres, sans espace.</p>
+
+            <button type="submit" class="btn btn-primary pin-page__submit w-100 fw-bold shadow-sm">
+                <i class="bi bi-check2-circle me-2" aria-hidden="true"></i>Enregistrer le nouveau PIN
+            </button>
+        </form>
+
+        <div class="pin-page__notice d-flex align-items-start gap-2 p-3 mt-4" role="note">
+            <i class="bi bi-cloud-arrow-up mt-1" aria-hidden="true"></i>
+            <span>Le PIN est enregistré sur cet appareil et sera transmis au serveur lors de votre prochaine synchronisation.</span>
         </div>
 
-        <div class="mb-3">
-            <label class="small fw-bold text-muted mb-2">NOUVEAU CODE PIN</label>
-            <input type="password" id="new-pin" class="form-control form-control-lg text-center border-primary" 
-                   inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password"
-                   style="letter-spacing: 0.5rem; border-radius: 15px;">
-        </div>
-
-        <div class="mb-4">
-            <label class="small fw-bold text-muted mb-2">CONFIRMER LE NOUVEAU PIN</label>
-            <input type="password" id="confirm-pin" class="form-control form-control-lg text-center border-primary" 
-                   inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password"
-                   style="letter-spacing: 0.5rem; border-radius: 15px;">
-        </div>
-
-        <button onclick="validerChangementPIN()" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm" 
-                style="border-radius: 15px; height: 60px; background-color: #134E5E; border-color: #134E5E;">
-            METTRE À JOUR LE PIN
-        </button>
-        
-        <div class="text-center mt-3">
-            <a href="/pwa/dashboard" class="text-muted text-decoration-none small">
-                <i class="bi bi-arrow-left"></i> Retour au tableau de bord
+        <div class="text-center mt-4">
+            <a href="{{ route('pwa.index') }}" class="text-decoration-none small fw-semibold"
+               style="color:var(--nana-blue)">
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Retour au tableau de bord
             </a>
         </div>
     </div>
@@ -89,8 +157,9 @@
 
         // 1. Validations de base
         if (!oldPin || !newPin || !confirmPin) return notifierErreur("Veuillez remplir tous les champs.");
+        if (!/^\d{4}$/.test(oldPin)) return notifierErreur("L'ancien PIN doit comporter 4 chiffres.");
+        if (!/^\d{4}$/.test(newPin)) return notifierErreur("Le nouveau PIN doit comporter exactement 4 chiffres.");
         if (newPin !== confirmPin) return notifierErreur("Les nouveaux codes PIN ne correspondent pas.");
-        if (newPin.length !== 4) return notifierErreur("Le PIN doit comporter exactement 4 chiffres.");
         if (oldPin === newPin) return notifierErreur("Le nouveau PIN doit être différent de l'ancien.");
 
         try {
@@ -107,20 +176,14 @@
             let authObj = JSON.parse(localStorage.getItem(agentKey));
 
             if (!authObj) {
-                Swal.close(); 
-                setTimeout(() => {
-                    return notifierErreur("Session introuvable. Reconnectez-vous.");
-                }, 100);
+                return notifierErreur("Session introuvable. Reconnectez-vous.");
             }
             
             // 2. Vérification de l'ancien PIN
             const oldHashSaisi = CryptoJS.SHA256(oldPin + matricule + PIN_SALT).toString();
             
             if (authObj.pin_hash !== oldHashSaisi) {
-                Swal.close(); 
-                setTimeout(() => {
-                    return notifierErreur("L'ancien code PIN est incorrect.");
-                }, 100);
+                return notifierErreur("L'ancien code PIN est incorrect.");
             }
 
             // 3. Génération du nouveau Hash
@@ -143,7 +206,7 @@
             Swal.fire({
                 icon: 'success',
                 title: 'Mis à jour !',
-                text: 'Votre code PIN a été modifié avec succès.',
+                text: 'Votre code PIN a été modifié sur cet appareil. Il sera transmis au serveur lors de la prochaine synchronisation.',
                 showConfirmButton: true,
                 confirmButtonText: 'Continuer',
                 confirmButtonColor: '#198754',
@@ -156,8 +219,14 @@
             document.getElementById('confirm-pin').value = "";
 
         } catch (error) {
+            console.error('Échec de la mise à jour locale du PIN.', error);
             return notifierErreur("Erreur lors de la sauvegarde locale.");
         }
     };
+
+    document.getElementById('pin-change-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        window.validerChangementPIN();
+    });
 </script>
 @endsection
