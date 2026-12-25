@@ -284,7 +284,7 @@
         }
     </style>
 
-    <div class="px-1">
+    <div class="px-1 w-100">
         <div class="clients-header__main" id="header-normal-state">
             <button type="button" onclick="toggleSidebar()" class="btn btn-light clients-header__button"
                 aria-label="Ouvrir le menu">

@@ -517,7 +517,7 @@
                         ? '/pwa/sync'
                         : `/pwa/pointage-shell?carnet_id=${encodeURIComponent(carnet.id)}`;
                     const targetLabel = syncRequise
-                        ? 'Synchroniser pour continuer'
+                        ? ''
                         : cycleActif
                             ? 'Voir le pointage'
                             : 'Ouvrir le carnet';
