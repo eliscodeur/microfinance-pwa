@@ -4,7 +4,7 @@
 
 <div id="pwa-sidebar" 
      role="navigation" aria-label="Menu principal de l'agent"
-     style="position:fixed; top:0; left:-280px; width:280px; height:100%; overflow-y:auto; background:#fff; z-index:2001; transition: 0.3s ease; box-shadow: 2px 0 10px rgba(0,0,0,0.2);">
+     style="position:fixed; top:0; left:-280px; width:280px; height:100vh; height:100dvh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; background:#fff; z-index:2001; transition: 0.3s ease; box-shadow: 2px 0 10px rgba(0,0,0,0.2);">
     
     <div class="p-4" style="background: var(--nana-blue, #0d6efd); color: #fff;">
         <div class="d-flex align-items-center">

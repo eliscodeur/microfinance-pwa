@@ -303,14 +303,30 @@
                 }
             });
         }
+        let sidebarPageScrollY = 0;
         function toggleSidebar() {
             const sidebar = document.getElementById('pwa-sidebar');
             const overlay = document.getElementById('sidebar-overlay');
+            const body = document.body;
 
             if (sidebar.style.left === '0px') {
                 sidebar.style.left = '-280px';
                 overlay.style.display = 'none';
+                body.style.position = '';
+                body.style.top = '';
+                body.style.left = '';
+                body.style.right = '';
+                body.style.width = '';
+                body.style.overflow = '';
+                window.scrollTo(0, sidebarPageScrollY);
             } else {
+                sidebarPageScrollY = window.scrollY;
+                body.style.position = 'fixed';
+                body.style.top = `-${sidebarPageScrollY}px`;
+                body.style.left = '0';
+                body.style.right = '0';
+                body.style.width = '100%';
+                body.style.overflow = 'hidden';
                 sidebar.style.left = '0px';
                 overlay.style.display = 'block';
             }
